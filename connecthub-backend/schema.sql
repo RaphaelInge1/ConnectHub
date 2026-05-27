@@ -1,4 +1,8 @@
--- En cas de réinstallation, on nettoie les anciennes tables dans l'ordre inverse des clés étrangères
+-- 1. CRÉATION DE LA BASE DE DONNÉES ConnectHub
+CREATE DATABASE IF NOT EXISTS `connecthub` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE `connecthub`;
+
+-- 2. NETTOYAGE DES ANCIENNES TABLES (au cas où)
 DROP TABLE IF EXISTS Abonnement_Fil;
 DROP TABLE IF EXISTS Abonnement_User;
 DROP TABLE IF EXISTS Signalement;
@@ -9,46 +13,48 @@ DROP TABLE IF EXISTS Paiement;
 DROP TABLE IF EXISTS Fil_Discussion;
 DROP TABLE IF EXISTS Utilisateur;
 
--- 1. Table Utilisateur (Ajout de est_premium pour le bridage)
+-- 3. CRÉATION DES TABLES (Structure validée pour votre PowerPoint)
+
+-- Table Utilisateur (avec option Premium)
 CREATE TABLE Utilisateur (
     id_user INT AUTO_INCREMENT PRIMARY KEY,
     pseudo VARCHAR(50) NOT NULL UNIQUE,
     email VARCHAR(100) NOT NULL UNIQUE,
     mot_de_passe VARCHAR(255) NOT NULL,
     universite VARCHAR(100) NOT NULL,
-    role VARCHAR(20) NOT NULL DEFAULT 'lambda', -- lambda, admin
+    role VARCHAR(20) NOT NULL DEFAULT 'lambda',
     est_premium BOOLEAN NOT NULL DEFAULT FALSE,
     date_inscription TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- 2. Table Fil_Discussion (Les catégories / hashtags comme #Maths, #Méca)
+-- Table Fil_Discussion (Les hashtags de révision)
 CREATE TABLE Fil_Discussion (
     id_fil INT AUTO_INCREMENT PRIMARY KEY,
-    nom_tag VARCHAR(50) NOT NULL UNIQUE, -- ex: "Maths"
+    nom_tag VARCHAR(50) NOT NULL UNIQUE,
     description TEXT,
     date_creation TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     id_createur INT NOT NULL,
     FOREIGN KEY (id_createur) REFERENCES Utilisateur(id_user) ON DELETE CASCADE
 );
 
--- 3. Table Publication (Liée à l'auteur et potentiellement à un fil/hashtag)
+-- Table Publication (Les cours et documents partagés)
 CREATE TABLE Publication (
     id_post INT AUTO_INCREMENT PRIMARY KEY,
     contenu TEXT NOT NULL,
-    type_media VARCHAR(50) DEFAULT NULL, -- texte, photo, video, document
-    url_fichier VARCHAR(255) DEFAULT NULL, -- lien vers le fichier de révision stocké
+    type_media VARCHAR(50) DEFAULT NULL,
+    url_fichier VARCHAR(255) DEFAULT NULL,
     date_publication TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     id_user INT NOT NULL,
-    id_fil INT DEFAULT NULL, -- NULL si c'est un post perso sur son profil
+    id_fil INT DEFAULT NULL,
     FOREIGN KEY (id_user) REFERENCES Utilisateur(id_user) ON DELETE CASCADE,
     FOREIGN KEY (id_fil) REFERENCES Fil_Discussion(id_fil) ON DELETE SET NULL
 );
 
--- 4. Table Interaction (Pour centraliser les Likes et les Commentaires)
+-- Table Interaction (Likes et Commentaires)
 CREATE TABLE Interaction (
     id_interaction INT AUTO_INCREMENT PRIMARY KEY,
-    type VARCHAR(20) NOT NULL, -- 'like' ou 'commentaire'
-    texte TEXT DEFAULT NULL,   -- Rempli uniquement si type = 'commentaire'
+    type VARCHAR(20) NOT NULL,
+    texte TEXT DEFAULT NULL,
     date_interaction TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     id_user INT NOT NULL,
     id_post INT NOT NULL,
@@ -56,29 +62,29 @@ CREATE TABLE Interaction (
     FOREIGN KEY (id_post) REFERENCES Publication(id_post) ON DELETE CASCADE
 );
 
--- 5. Table Message (Messagerie privée et gestion de groupe)
+-- Table Message (Messagerie privée / de groupe)
 CREATE TABLE Message (
     id_message INT AUTO_INCREMENT PRIMARY KEY,
     contenu TEXT NOT NULL,
     date_envoi TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     id_expediteur INT NOT NULL,
-    id_destinataire INT NOT NULL, -- Peut représenter l'ID d'un user ou d'un groupe selon vos règles métiers
+    id_destinataire INT NOT NULL,
     FOREIGN KEY (id_expediteur) REFERENCES Utilisateur(id_user) ON DELETE CASCADE
 );
 
--- 6. Table Signalement (Outil clé pour le dashboard de modération de l'admin)
+-- Table Signalement (Outil de modération pour l'admin)
 CREATE TABLE Signalement (
     id_signalement INT AUTO_INCREMENT PRIMARY KEY,
-    motif VARCHAR(100) NOT NULL, -- Spam, Insultes, Hors-sujet, etc.
-    statut VARCHAR(25) NOT NULL DEFAULT 'En attente', -- En attente, Traité, Rejeté
+    motif VARCHAR(100) NOT NULL,
+    statut VARCHAR(25) NOT NULL DEFAULT 'En attente',
     date_signalement TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    id_auteur INT NOT NULL, -- Qui signale
-    id_post_signale INT NOT NULL, -- Qu'est-ce qui est signalé
+    id_auteur INT NOT NULL,
+    id_post_signale INT NOT NULL,
     FOREIGN KEY (id_auteur) REFERENCES Utilisateur(id_user) ON DELETE CASCADE,
     FOREIGN KEY (id_post_signale) REFERENCES Publication(id_post) ON DELETE CASCADE
 );
 
--- 7. Table Abonnement_User (Système de follow entre étudiants / profs)
+-- Table Abonnement_User (Suivre un prof ou un élève)
 CREATE TABLE Abonnement_User (
     id_suiveur INT NOT NULL,
     id_suivi INT NOT NULL,
@@ -87,7 +93,7 @@ CREATE TABLE Abonnement_User (
     FOREIGN KEY (id_suivi) REFERENCES Utilisateur(id_user) ON DELETE CASCADE
 );
 
--- 8. Table Abonnement_Fil (Pour suivre un hashtag de cours spécifique)
+-- Table Abonnement_Fil (Suivre une matière/hashtag)
 CREATE TABLE Abonnement_Fil (
     id_user INT NOT NULL,
     id_fil INT NOT NULL,
@@ -96,12 +102,12 @@ CREATE TABLE Abonnement_Fil (
     FOREIGN KEY (id_fil) REFERENCES Fil_Discussion(id_fil) ON DELETE CASCADE
 );
 
--- 9. Table Paiement (Historique et validation de l'abonnement Premium)
+-- Table Paiement (Trçabilité de l'offre Premium)
 CREATE TABLE Paiement (
     id_paiement INT AUTO_INCREMENT PRIMARY KEY,
-    montant DECIMAL(5,2) NOT NULL, -- ex: 4.99
+    montant DECIMAL(5,2) NOT NULL,
     date_transaction TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    methode_paiement VARCHAR(50) NOT NULL, -- Stripe, PayPal, CB
+    methode_paiement VARCHAR(50) NOT NULL,
     id_user INT NOT NULL,
     FOREIGN KEY (id_user) REFERENCES Utilisateur(id_user) ON DELETE CASCADE
 );
