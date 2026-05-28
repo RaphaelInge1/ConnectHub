@@ -276,3 +276,54 @@ body {
     border-radius: 6px;
     margin-bottom: 20px;
 }
+
+/* =========================================
+   PAGE PARAMÈTRES (parametres.html)
+   ========================================= */
+
+.parametres-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.parametres-list {
+    padding: 0;
+    margin: 0;
+    background-color: white;
+}
+
+.parametres-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px 25px;
+    border-bottom: 1px solid #f0f0f0;
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+}
+
+/* Petit effet visuel quand on appuie sur un réglage sur mobile */
+.parametres-item:active {
+    background-color: #f9f9f9;
+}
+
+.parametres-item-name {
+    font-size: 16px;
+    color: #1a1a1a;
+}
+
+/* Le petit chevron ">" à droite */
+.parametres-chevron {
+    color: #bbb;
+    font-size: 18px;
+    font-weight: bold;
+}
+
+/* L'indicateur visuel de la page active dans la navbar (Le cercle autour du profil) */
+.nav-icon.active-nav {
+    border: 2px solid black;
+    border-radius: 50%;
+    padding: 2px 6px;
+}
+
