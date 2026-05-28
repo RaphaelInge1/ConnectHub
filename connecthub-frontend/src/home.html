@@ -3,85 +3,94 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ConnectHub</title>
-
-    <!-- Lien vers ton fichier CSS externe -->
+    <title>ConnectHub - Accueil</title>
     <link rel="stylesheet" href="style.css">
-
-    <!-- Les 3 outils indispensables React -->
     <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
     <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
     <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
 </head>
 <body>
-    
     <div id="root"></div>
 
     <script type="text/babel">
-function Home() {
-    return (
-        <div className="app-container">
-            
-            {/* Nouvel En-tête (Profil, Titre centré, Cloche) */}
-            <header className="top-header">
-                <button className="header-icon">👤</button>
-                <h1>Votre fil</h1>
-                <button className="header-icon">🔔</button>
-            </header>
+        const faussesPublications = [
+            { id: 1, username: "@EtudiantTest", content: "Premier test de mon fil d'actualité dynamique !", likes: 12, imageText: "1/1" },
+            { id: 2, username: "@Raphael", content: "Le design mobile-first est enfin en place 🚀", likes: 45, imageText: "1/2" }
+        ];
 
-            {/* Onglets */}
-            <nav className="tabs">
-                <button className="tab active"># Hashtag</button>
-                <button className="tab">@ Utilisateurs</button>
-            </nav>
+        function Home() {
+            // On récupère le rôle dans la mémoire (par défaut, on met 'etudiant' si on y va direct)
+            const role = localStorage.getItem("userRole") || "etudiant";
 
-            {/* Zone des publications */}
-            <main className="feed">
-                <article className="post">
+            // Fonction pour se déconnecter
+            const handleLogout = () => {
+                localStorage.removeItem("userRole"); // On vide la mémoire
+                window.location.href = "connexion.html"; // On retourne à la connexion
+            };
+
+            return (
+                <div className="app-container">
                     
-                    {/* Nouvel En-tête de publication (avec les 3 petits points) */}
-                    <div className="post-header">
-                        <div className="post-author">
-                            <div className="avatar"></div>
-                            <span className="username">@utilisateur</span>
+                    {/* En-tête avec Logo et bouton Quitter */}
+                    <header className="top-header">
+                        <div className="brand-bar">
+                            <h2 className="brand-name">ConnectHub</h2>
+                            <button onClick={handleLogout} className="logout-text">Quitter</button>
                         </div>
-                        <button className="post-options-btn">⋮</button>
-                    </div>
-                    
-                    <div className="post-content">
-                        <p>Contenu de la publication...</p>
-                    </div>
-
-                    <div className="post-image-placeholder">
-                        <span>1/2</span>
-                    </div>
-
-                    <p className="post-description">Description...</p>
-
-                    {/* Nouveau Pied de publication (avec le bouton enregistrer à droite) */}
-                    <div className="post-footer">
-                        <div className="post-actions-left">
-                            <button className="action-btn">❤️ 20</button>
-                            <button className="action-btn">💬 ...</button>
+                        <div className="nav-bar">
+                            <button className="header-icon">👤</button>
+                            <h1 className="page-title">Votre fil</h1>
+                            <button className="header-icon">🔔</button>
                         </div>
-                        <button className="action-btn">🔖</button>
-                    </div>
+                    </header>
 
-                </article>
-            </main>
+                    {/* LA MAGIE DU CAMÉLÉON : Ceci ne s'affiche QUE si on est admin */}
+                    {role === "admin" && (
+                        <div className="admin-banner">
+                            🛠️ Mode Administrateur Activé
+                        </div>
+                    )}
 
-            {/* Barre de navigation du bas */}
-            <nav className="bottom-nav">
-                <button className="nav-icon">🏠</button>
-                <button className="nav-icon">🔍</button>
-                <button className="nav-add-btn">➕</button>
-                <button className="nav-icon">💬</button>
-                <button className="nav-icon">👤</button>
-            </nav>
+                    <nav className="tabs">
+                        <button className="tab active"># Hashtag</button>
+                        <button className="tab">@ Utilisateurs</button>
+                    </nav>
 
-        </div>
-    );
-}
+                    <main className="feed">
+                        {faussesPublications.map(post => (
+                            <article key={post.id} className="post">
+                                <div className="post-header">
+                                    <div className="post-author">
+                                        <div className="avatar"></div>
+                                        <span className="username">{post.username}</span>
+                                    </div>
+                                    <button className="post-options-btn">⋮</button>
+                                </div>
+                                
+                                <div className="post-content"><p>{post.content}</p></div>
+                                <div className="post-image-placeholder"><span>{post.imageText}</span></div>
+
+                                <div className="post-footer">
+                                    <div className="post-actions-left">
+                                        <button className="action-btn">❤️ {post.likes}</button>
+                                        <button className="action-btn">💬 ...</button>
+                                    </div>
+                                    <button className="action-btn">🔖</button>
+                                </div>
+                            </article>
+                        ))}
+                    </main>
+
+                    <nav className="bottom-nav">
+                        <button className="nav-icon">🏠</button>
+                        <button className="nav-icon">🔍</button>
+                        <button className="nav-add-btn">➕</button>
+                        <button className="nav-icon">💬</button>
+                        <button className="nav-icon">👤</button>
+                    </nav>
+                </div>
+            );
+        }
 
         const root = ReactDOM.createRoot(document.getElementById('root'));
         root.render(<Home />);
