@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profil</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+</head>
+
+<body>
+
+
+    <div class="profile-header">
+
+        <img id="profilePicture" src="" alt="photo de profil" class="avatar">
+
+        <div class="infos-user">
+            <h2 id="username"></h2>
+
+            <p id="universite"></p>
+
+            <p id="biographie"></p>
+        </div>
+
+        <button class="edit-btn">
+            Éditer
+        </button>
+
+    </div>
+
+    <div class="reglages-btn">
+        <img src="boutonreglage.png">
+    </div>
+
+
+    <div class="posts-grid">
+        <div id="postsContainer"></div>
+
+    </div>
+
+    <nav className="bottom-nav">
+        <button className="nav-icon">🏠</button>
+        <button className="nav-icon">🔍</button>
+        <button className="nav-add-btn">➕</button>
+        <button className="nav-icon">💬</button>
+        <button className="nav-icon">👤</button>
+    </nav>
+
+    <script>
+
+        // ID utilisateur (àchanger de maniere dynamique)
+        const userId = 1;
+
+        fetch(`getuserinfosandposts.php?id=${userId}`)
+            .then(response => response.json())
+            .then(data => {
+
+                // ===== Profil =====
+                document.getElementById("profilePicture").src =
+                    data.user.profile_picture;
+
+                document.getElementById("universite").textContent =
+                    data.user.universite;
+
+                document.getElementById("username").textContent =
+                    data.user.pseudo;
+
+                document.getElementById("biographie").textContent =
+                    data.user.bio;
+
+                //Posts 
+                const postsContainer =
+                    document.getElementById("postsContainer");
+
+                data.posts.forEach(post => {
+
+                    const postDiv = document.createElement("div");
+
+                    postDiv.classList.add("post");
+
+                    postDiv.innerHTML = `
+                        <p>${post.contenu}</p>
+                        <p> ${post.url_fichier}</p>
+                        <small>${post.date_publication}</small>
+                    `;
+
+                    postsContainer.appendChild(postDiv);
+                });
+
+            })
+            .catch(error => {
+                console.error(error);
+            });
+
+    </script>
+
+    <!-- à faire: changer l'innerhtml du post (et changer le post fictif de la page d'accueil) + avoir un id utilisateur de maniere dynamique via le formulaire de connexion ? + rajouter dans la database: photo de profil, likes publication et biographie-->
+</body>
+
+</html>
