@@ -1,17 +1,139 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-    <meta charset="UTF-8">
+ 
+    
+   <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Inscription - ConnectHub</title>
+    <title>Réglages - ConnectHub</title>
     <link rel="stylesheet" href="style.css">
     <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
     <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
     <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
 </head>
 <body>
+    <div id="root"></div>
 
-    
-    
+    <script type="text/babel">
+        // On associe chaque paramètre à une "vue" spécifique
+        const reglagesOptions = [
+            { id: 1, nom: "Statistiques", vue: "stats" },
+            { id: 2, nom: "Confidentialité", vue: "confidentialite" },
+            { id: 3, nom: "Enregistrés", vue: "enregistres" },
+            { id: 4, nom: "Mot de passe & Sécurité", vue: "securite" },
+            { id: 5, nom: "Utilisateurs bloqués", vue: "bloques" },
+            { id: 6, nom: "Permissions de l'appareil", vue: "permissions" },
+            { id: 7, nom: "Editer le profil", vue: "edition_profil" },
+            { id: 8, nom: "Demande de certification", vue: "certification" }
+        ];
+
+        function Parametres() {
+            // Le "cerveau" de notre SPA : il retient la vue affichée (par défaut la liste)
+            const [vueActive, setVueActive] = React.useState('liste');
+
+            // Le bouton retour s'adapte dynamiquement
+            const handleBack = () => {
+                if (vueActive !== 'liste') {
+                    // Si on est dans un sous-menu, on retourne à la liste des paramètres
+                    setVueActive('liste');
+                } else {
+                    // Si on est déjà sur la liste, on quitte la page paramètres
+                    window.location.href = "home.html";
+                }
+            };
+
+            return (
+                <div className="app-container">
+                    
+                    {/* EN-TÊTE */}
+                    <header className="top-header parametres-header">
+                        <button className="header-icon" onClick={handleBack}>❮</button>
+                        <h1 className="page-title">
+                            {/* Le titre change selon la page où l'on se trouve */}
+                            {vueActive === 'liste' ? 'Paramètres' : 
+                             vueActive === 'edition_profil' ? 'Éditer le profil' : 
+                             vueActive === 'stats' ? 'Statistiques' : 'Paramètres'}
+                        </h1>
+                        <div className="header-icon"></div>
+                    </header>
+
+                    {/* VUE 1 : LA LISTE DES PARAMÈTRES */}
+                    {vueActive === 'liste' && (
+                        <main className="parametres-list">
+                            {reglagesOptions.map(option => (
+                                <div 
+                                    key={option.id} 
+                                    className="parametres-item"
+                                    onClick={() => setVueActive(option.vue)}
+                                >
+                                    <span className="parametres-item-name">{option.nom}</span>
+                                    <span className="parametres-chevron">❯</span>
+                                </div>
+                            ))}
+                        </main>
+                    )}
+
+                    {/* VUE 2 : ÉDITER LE PROFIL */}
+                    {vueActive === 'edition_profil' && (
+                        <main style={{ padding: '20px' }}>
+                            <div className="login-form">
+                                <label style={{ fontSize: '14px', color: '#666', marginBottom: '-10px' }}>Nom complet</label>
+                                <input type="text" placeholder="Ex: Antoine Rimonteil" />
+                                
+                                <label style={{ fontSize: '14px', color: '#666', marginBottom: '-10px', marginTop: '10px' }}>Université / École</label>
+                                <input type="text" placeholder="Ex: ECE Paris" />
+                                
+                                <label style={{ fontSize: '14px', color: '#666', marginBottom: '-10px', marginTop: '10px' }}>Biographie</label>
+                                <textarea 
+                                    placeholder="Décris ton profil..." 
+                                    style={{ padding: '14px 15px', border: '1px solid #ddd', borderRadius: '8px', minHeight: '100px', width: '100%', fontFamily: 'inherit' }}
+                                ></textarea>
+
+                                <button className="login-btn" style={{ marginTop: '20px' }}>Enregistrer les modifications</button>
+                            </div>
+                        </main>
+                    )}
+
+                    {/* VUE 3 : STATISTIQUES */}
+                    {vueActive === 'stats' && (
+                        <main style={{ padding: '20px', textAlign: 'center' }}>
+                            <div style={{ display: 'flex', gap: '15px', justifyContent: 'center', marginTop: '20px' }}>
+                                <div style={{ background: '#f8f9fa', padding: '20px', borderRadius: '15px', flex: 1, border: '1px solid #eee' }}>
+                                    <h3 style={{ fontSize: '24px', margin: '0' }}>42</h3>
+                                    <p style={{ margin: '5px 0 0 0', color: '#666', fontSize: '14px' }}>Publications</p>
+                                </div>
+                                <div style={{ background: '#f8f9fa', padding: '20px', borderRadius: '15px', flex: 1, border: '1px solid #eee' }}>
+                                    <h3 style={{ fontSize: '24px', margin: '0' }}>128</h3>
+                                    <p style={{ margin: '5px 0 0 0', color: '#666', fontSize: '14px' }}>Abonnés</p>
+                                </div>
+                            </div>
+                        </main>
+                    )}
+
+                    {/* VUE PAR DÉFAUT POUR LES AUTRES MENUS NON CODES */}
+                    {vueActive !== 'liste' && vueActive !== 'edition_profil' && vueActive !== 'stats' && (
+                        <main style={{ padding: '20px', textAlign: 'center', color: '#888', marginTop: '50px' }}>
+                            <p>🛠️ Cette page est en cours de construction...</p>
+                        </main>
+                    )}
+
+                    {/* BARRE DE NAVIGATION INFÉRIEURE */}
+                    <nav className="bottom-nav">
+                        <button className="nav-icon" onClick={() => window.location.href = "home.html"}>🏠</button>
+                        <button className="nav-icon">🔍</button>
+                        <button className="nav-add-btn">➕</button>
+                        <button className="nav-icon">💬</button>
+                        <button className="nav-icon active-nav" onClick={() => setVueActive('liste')}>👤</button>
+                    </nav>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<Parametres />);
+    </script>
 </body>
 </html>
+
+ 
