@@ -17,100 +17,104 @@
             const id_user = localStorage.getItem("userId");
             const pseudoUtilisateur = localStorage.getItem("userPseudo") || "Moi";
             
-            // --- ÉTATS ---
+            // Variables d'état générales
             const [chatActif, setChatActif] = React.useState(null); 
             const [conversations, setConversations] = React.useState([]);
+            const [groupes, setGroupes] = React.useState([]);
             const [messages, setMessages] = React.useState([]);
             const [nouveauMessage, setNouveauMessage] = React.useState("");
             
-            // États pour la création
+            const [ongletActif, setOngletActif] = React.useState("prive");
             const [modeCreation, setModeCreation] = React.useState(false);
+            
+            // Variables d'état pour la création de conversations privées
             const [recherchePseudo, setRecherchePseudo] = React.useState("");
             const [premierMessage, setPremierMessage] = React.useState("");
+            
+            // Variables d'état pour la création de groupe
+            const [nomGroupe, setNomGroupe] = React.useState("");
+            const [descriptionGroupe, setDescriptionGroupe] = React.useState("");
+            const [profilePictureGroupe, setProfilePictureGroupe] = React.useState("");
             const [erreurCreation, setErreurCreation] = React.useState("");
-
-            // --- NOUVEAU : LE RADAR GLOBAL DE NOTIFS ---
+            
             const [notifsGlobales, setNotifsGlobales] = React.useState(0);
 
-            React.useEffect(() => {
-                if (!id_user) return;
-                
-                // 1. Charger la liste des conversations (qui contient les pastilles par contact)
-                chargerConversations();
-                
-                // 2. Démarrer le radar pour le badge rouge en bas
-                const checkNotifs = async () => {
-                    try {
-                        const response = await fetch('/ConnectHub/connecthub-backend/get_notifs.php', {
-                            method: 'POST', headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ id_user: id_user })
-                        });
-                        const data = await response.json();
-                        if (data.success) {
-                            setNotifsGlobales(data.non_lus);
-                            // On actualise aussi la liste des conversations pour voir les nouvelles pastilles !
-                            chargerConversations(); 
-                        }
-                    } catch(e) {}
-                };
+            // Variables d'état pour la gestion du panneau de paramètres de groupe
+            const [voirParametres, setVoirParametres] = React.useState(false);
+            const [infosGroupe, setInfosGroupe] = React.useState({ membres: [], invitations: [], infos: {}, mon_role: 'membre' });
+            const [pseudoAAjouter, setPseudoAAjouter] = React.useState("");
 
-                checkNotifs();
-                const intervalGlobal = setInterval(checkNotifs, 3000);
-                return () => clearInterval(intervalGlobal);
+            // Variables d'état pour l'édition du groupe
+            const [modeEditionGroupe, setModeEditionGroupe] = React.useState(false);
+            const [editDescription, setEditDescription] = React.useState("");
+            const [editProfilePicture, setEditProfilePicture] = React.useState("");
+
+            // Initialisation et rafraîchissement des listes
+            React.useEffect(() => {
+                if (id_user) {
+                    chargerConversations();
+                    const checkNotifs = async () => {
+                        try {
+                            const res = await fetch('/ConnectHub/connecthub-backend/get_notifs.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_user: id_user }) });
+                            const data = await res.json();
+                            if (data.success) setNotifsGlobales(data.non_lus);
+                        } catch(e) {}
+                    };
+                    checkNotifs();
+                    const interval = setInterval(() => { chargerConversations(); checkNotifs(); }, 3000);
+                    return () => clearInterval(interval);
+                }
             }, [id_user]);
 
-
-            // 3. Radar de messages pour le chat OUVERT
+            // Rafraîchissement des messages du chat actif
             React.useEffect(() => {
                 let intervalChat;
                 if (chatActif) {
-                    chargerMessages(chatActif.id);
-                    intervalChat = setInterval(() => chargerMessages(chatActif.id), 3000);
+                    chargerMessages(chatActif);
+                    intervalChat = setInterval(() => chargerMessages(chatActif), 3000);
+                } else {
+                    setVoirParametres(false);
+                    setModeEditionGroupe(false);
                 }
                 return () => clearInterval(intervalChat);
             }, [chatActif]);
 
-
-            // --- FONCTIONS CORRÉLÉES AU PHP ---
             const chargerConversations = async () => {
                 try {
-                    const response = await fetch('/ConnectHub/connecthub-backend/get_conversations.php', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ id_user: id_user })
-                    });
-                    const data = await response.json();
-                    if(data.success) setConversations(data.conversations);
-                } catch(e) { console.error(e); }
+                    const res = await fetch('/ConnectHub/connecthub-backend/get_conversations.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_user: id_user }) });
+                    const data = await res.json();
+                    if(data.success) { setConversations(data.conversations); setGroupes(data.groupes); }
+                } catch(e) {}
             };
 
-            const chargerMessages = async (id_contact) => {
+            const chargerMessages = async (chat) => {
                 try {
-                    const response = await fetch('/ConnectHub/connecthub-backend/get_messages.php', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ id_user: id_user, id_contact: id_contact })
-                    });
-                    const data = await response.json();
+                    const payload = chat.type === 'prive' ? { id_user: id_user, id_contact: chat.id } : { id_user: id_user, id_groupe: chat.id };
+                    const res = await fetch('/ConnectHub/connecthub-backend/get_messages.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                    const data = await res.json();
                     if(data.success) setMessages(data.messages);
-                } catch(e) { console.error(e); }
+                } catch(e) {}
             };
 
-            const handleCreerDiscussion = async (e) => {
-                e.preventDefault();
-                setErreurCreation("");
+            // Actions de création
+            const handleCreerPrive = async (e) => {
+                e.preventDefault(); setErreurCreation("");
                 try {
-                    const response = await fetch('/ConnectHub/connecthub-backend/creer_conversation.php', {
-                        method: 'POST', headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ id_user: id_user, pseudo_destinataire: recherchePseudo, premier_message: premierMessage })
-                    });
-                    const data = await response.json();
-                    if(data.success) {
-                        setModeCreation(false); setRecherchePseudo(""); setPremierMessage("");
-                        chargerConversations(); 
-                    } else {
-                        setErreurCreation(data.message);
-                    }
+                    const res = await fetch('/ConnectHub/connecthub-backend/creer_conversation.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_user: id_user, pseudo_destinataire: recherchePseudo.trim(), premier_message: premierMessage }) });
+                    const data = await res.json();
+                    if(data.success) { setModeCreation(false); setRecherchePseudo(""); setPremierMessage(""); chargerConversations(); } 
+                    else { setErreurCreation(data.message); }
+                } catch(err) {}
+            };
+
+            const handleCreerGroupe = async (e) => {
+                e.preventDefault(); setErreurCreation("");
+                try {
+                    const payload = { id_user: id_user, nom_groupe: nomGroupe, description: descriptionGroupe, profile_picture: profilePictureGroupe };
+                    const res = await fetch('/ConnectHub/connecthub-backend/creer_groupe.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                    const data = await res.json();
+                    if(data.success) { setModeCreation(false); setNomGroupe(""); setDescriptionGroupe(""); setProfilePictureGroupe(""); chargerConversations(); } 
+                    else { setErreurCreation(data.message); }
                 } catch(err) {}
             };
 
@@ -118,153 +122,298 @@
                 e.preventDefault();
                 if (!nouveauMessage.trim() || !chatActif) return;
                 try {
-                    const response = await fetch('/ConnectHub/connecthub-backend/envoyer_message.php', {
-                        method: 'POST', headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ id_expediteur: id_user, id_destinataire: chatActif.id, contenu: nouveauMessage })
-                    });
-                    const data = await response.json();
-                    if (data.success) {
-                        setNouveauMessage("");
-                        chargerMessages(chatActif.id);
+                    const payload = chatActif.type === 'prive' ? { id_expediteur: id_user, id_destinataire: chatActif.id, contenu: nouveauMessage } : { id_expediteur: id_user, id_groupe: chatActif.id, contenu: nouveauMessage };
+                    const res = await fetch('/ConnectHub/connecthub-backend/envoyer_message.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                    const data = await res.json();
+                    if (data.success) { setNouveauMessage(""); chargerMessages(chatActif); }
+                    else if (data.message) { alert(data.message); }
+                } catch(e) {}
+            };
+
+            // Actions d'administration de groupe
+            const ouvrirParametres = async () => {
+                setVoirParametres(!voirParametres);
+                if (!voirParametres) chargerInfosGroupe();
+            };
+
+            const chargerInfosGroupe = async () => {
+                try {
+                    const res = await fetch('/ConnectHub/connecthub-backend/groupe_action.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'get_infos', id_user: id_user, id_groupe: chatActif.id }) });
+                    const data = await res.json();
+                    if(data.success) {
+                        setInfosGroupe({ membres: data.membres, invitations: data.invitations, infos: data.infos, mon_role: data.mon_role });
+                        setEditDescription(data.infos.description || "");
+                        setEditProfilePicture(data.infos.profile_picture || "");
                     }
                 } catch(e) {}
             };
 
-            // ==========================================
-            // VUE 1 : LA LISTE DE TOUTES LES CONVERSATIONS
-            // ==========================================
+            const handleModifierGroupe = async (e) => {
+                e.preventDefault();
+                try {
+                    const payload = { action: 'modifier_infos', id_user: id_user, id_groupe: chatActif.id, description: editDescription, profile_picture: editProfilePicture };
+                    const res = await fetch('/ConnectHub/connecthub-backend/groupe_action.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                    const data = await res.json();
+                    if(data.success) {
+                        setModeEditionGroupe(false);
+                        chargerInfosGroupe();
+                        chargerConversations(); 
+                    } else { alert(data.message); }
+                } catch(e) {}
+            };
+
+            const handleAjouterMembre = async (e) => {
+                e.preventDefault();
+                try {
+                    const payload = { action: 'ajouter', id_user: id_user, id_groupe: chatActif.id, pseudo_cible: pseudoAAjouter.trim() };
+                    const res = await fetch('/ConnectHub/connecthub-backend/groupe_action.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                    const data = await res.json();
+                    alert(data.message);
+                    if(data.success) { setPseudoAAjouter(""); chargerInfosGroupe(); }
+                } catch(e) {}
+            };
+
+            const handleModeration = async (action, id_cible, duree_minutes = null) => {
+                if(action === 'expulser' && !window.confirm("Confirmer l'expulsion du membre ?")) return;
+                try {
+                    const res = await fetch('/ConnectHub/connecthub-backend/groupe_action.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: action, id_user: id_user, id_groupe: chatActif.id, id_cible: id_cible, duree_minutes: duree_minutes }) });
+                    const data = await res.json();
+                    if(data.success) chargerInfosGroupe(); else alert(data.message);
+                } catch(e) {}
+            };
+
+            const handleSupprimerGroupe = async () => {
+                if(!window.confirm("Attention : Cette action va supprimer définitivement le groupe et tous ses messages. Confirmer ?")) return;
+                try {
+                    const res = await fetch('/ConnectHub/connecthub-backend/groupe_action.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'supprimer_groupe', id_user: id_user, id_groupe: chatActif.id }) });
+                    const data = await res.json();
+                    if(data.success) {
+                        setChatActif(null);
+                        setVoirParametres(false);
+                        chargerConversations();
+                    } else { alert(data.message); }
+                } catch(e) {}
+            };
+
+            // Fonctions de rendu visuel
+            const renderAvatar = (conv) => {
+                const isPrive = conv.type === 'prive';
+                if (conv.profile_picture) {
+                    return <div style={{ width: '48px', height: '48px', borderRadius: isPrive ? '50%' : '12px', marginRight: '15px', backgroundImage: `url(${conv.profile_picture})`, backgroundSize: 'cover', backgroundPosition: 'center', flexShrink: 0 }}></div>;
+                }
+                return (
+                    <div style={{ width: '48px', height: '48px', backgroundColor: isPrive ? '#2563eb' : '#16a34a', color: 'white', borderRadius: isPrive ? '50%' : '12px', marginRight: '15px', display: 'flex', justifyContent: 'center', alignItems: 'center', fontWeight: 'bold', flexShrink: 0 }}>
+                        {conv.nom.charAt(0).toUpperCase()}
+                    </div>
+                );
+            };
+
+            const renderAvatarSmall = (chat) => {
+                const isPrive = chat.type === 'prive';
+                if (chat.profile_picture) {
+                    return <div style={{ width: '35px', height: '35px', borderRadius: isPrive ? '50%' : '8px', backgroundImage: `url(${chat.profile_picture})`, backgroundSize: 'cover', backgroundPosition: 'center' }}></div>;
+                }
+                return (
+                    <div style={{ width: '35px', height: '35px', backgroundColor: isPrive ? '#2563eb' : '#16a34a', color: 'white', borderRadius: isPrive ? '50%' : '8px', display: 'flex', justifyContent: 'center', alignItems: 'center', fontWeight: 'bold', fontSize: '14px' }}>
+                        {chat.nom.charAt(0).toUpperCase()}
+                    </div>
+                );
+            };
+
+            const composantNavigationBas = (
+                <nav className="bottom-nav">
+                    <button className="nav-icon" onClick={() => window.location.href = "home.html"}>🏠</button>
+                    <button className="nav-icon">🔍</button>
+                    <button className="nav-add-btn">➕</button>
+                    <button className="nav-icon active-nav" onClick={() => window.location.href = "conversation.html"} style={{ position: 'relative' }}>
+                        💬{notifsGlobales > 0 && <span style={{ position: 'absolute', top: '-4px', right: '-4px', backgroundColor: '#dc2626', color: 'white', fontSize: '9px', fontWeight: 'bold', borderRadius: '50%', width: '15px', height: '15px', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>{notifsGlobales}</span>}
+                    </button>
+                    <button className="nav-icon" onClick={() => window.location.href = "parametres.html"}>👤</button>
+                </nav>
+            );
+
+            // Rendu de la vue par défaut (Liste des conversations)
             if (chatActif === null) {
+                const listeAffichee = ongletActif === "prive" ? conversations : groupes;
                 return (
                     <div className="app-container" style={{ display: 'flex', flexDirection: 'column', height: '100vh', paddingBottom: '60px' }}>
-                        
                         <header style={{ padding: '15px 20px', backgroundColor: 'white', borderBottom: '1px solid #eaeaea', position: 'sticky', top: 0, zIndex: 10 }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
                                 <h1 style={{ margin: 0, fontSize: '22px', fontWeight: '800' }}>Messages</h1>
-                                <button onClick={() => setModeCreation(!modeCreation)} style={{ background: 'none', border: 'none', fontSize: '24px', cursor: 'pointer' }}>
-                                    {modeCreation ? '✖' : '📝'}
-                                </button>
+                                <button onClick={() => setModeCreation(!modeCreation)} style={{ background: 'none', border: 'none', fontSize: '24px', cursor: 'pointer' }}>{modeCreation ? '✖' : '📝'}</button>
+                            </div>
+                            <div style={{ display: 'flex', gap: '10px' }}>
+                                <button onClick={() => { setOngletActif("prive"); setModeCreation(false); }} style={{ flex: 1, padding: '8px', border: 'none', borderRadius: '20px', fontWeight: 'bold', cursor: 'pointer', backgroundColor: ongletActif === "prive" ? '#2563eb' : '#f1f5f9', color: ongletActif === "prive" ? 'white' : '#64748b' }}>Privé</button>
+                                <button onClick={() => { setOngletActif("groupe"); setModeCreation(false); }} style={{ flex: 1, padding: '8px', border: 'none', borderRadius: '20px', fontWeight: 'bold', cursor: 'pointer', backgroundColor: ongletActif === "groupe" ? '#16a34a' : '#f1f5f9', color: ongletActif === "groupe" ? 'white' : '#64748b' }}>Groupes</button>
                             </div>
                         </header>
 
-                        {modeCreation && (
+                        {modeCreation && ongletActif === "prive" && (
                             <div style={{ background: '#f8f9fa', padding: '15px', borderBottom: '1px solid #ddd' }}>
-                                <h3 style={{ margin: '0 0 10px 0', fontSize: '15px', color: '#333' }}>Nouvelle discussion</h3>
-                                {erreurCreation && <p style={{ color: '#dc2626', fontSize: '13px', fontWeight: 'bold', margin: '5px 0', backgroundColor: '#ffeeec', padding: '8px', borderRadius: '5px', border: '1px solid #f5c2c2' }}>{erreurCreation}</p>}
-                                <form onSubmit={handleCreerDiscussion} className="login-form" style={{ gap: '8px' }}>
-                                    <input type="text" placeholder="Pseudo exact du destinataire" value={recherchePseudo} onChange={(e) => setRecherchePseudo(e.target.value)} required />
-                                    <input type="text" placeholder="Votre premier message..." value={premierMessage} onChange={(e) => setPremierMessage(e.target.value)} required />
-                                    <div style={{ display: 'flex', gap: '10px' }}>
-                                        <button type="submit" className="login-btn" style={{ padding: '8px', fontSize: '13px' }}>Démarrer la discussion</button>
-                                        <button type="button" onClick={() => setModeCreation(false)} style={{ backgroundColor: '#ccc', color: 'black', padding: '8px', borderRadius: '8px', border: 'none', cursor: 'pointer', fontSize: '13px' }}>Annuler</button>
-                                    </div>
+                                <form onSubmit={handleCreerPrive} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                    <input type="text" placeholder="Pseudo du destinataire" value={recherchePseudo} onChange={(e) => setRecherchePseudo(e.target.value)} style={{ padding: '8px', borderRadius: '5px', border: '1px solid #ccc' }} required />
+                                    <input type="text" placeholder="Message..." value={premierMessage} onChange={(e) => setPremierMessage(e.target.value)} style={{ padding: '8px', borderRadius: '5px', border: '1px solid #ccc' }} required />
+                                    <button type="submit" style={{ padding: '8px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: '5px' }}>Démarrer</button>
+                                </form>
+                            </div>
+                        )}
+
+                        {modeCreation && ongletActif === "groupe" && (
+                            <div style={{ background: '#f0fdf4', padding: '15px', borderBottom: '1px solid #ddd' }}>
+                                <form onSubmit={handleCreerGroupe} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                    <input type="text" placeholder="Nom du groupe" value={nomGroupe} onChange={(e) => setNomGroupe(e.target.value)} style={{ padding: '8px', borderRadius: '5px', border: '1px solid #ccc' }} required />
+                                    <input type="text" placeholder="Description courte" value={descriptionGroupe} onChange={(e) => setDescriptionGroupe(e.target.value)} style={{ padding: '8px', borderRadius: '5px', border: '1px solid #ccc' }} />
+                                    <input type="text" placeholder="URL de l'image de profil (optionnel)" value={profilePictureGroupe} onChange={(e) => setProfilePictureGroupe(e.target.value)} style={{ padding: '8px', borderRadius: '5px', border: '1px solid #ccc' }} />
+                                    <button type="submit" style={{ padding: '8px', backgroundColor: '#16a34a', color: 'white', border: 'none', borderRadius: '5px' }}>Créer le groupe</button>
                                 </form>
                             </div>
                         )}
 
                         <main style={{ flex: 1, overflowY: 'auto' }}>
-                            {conversations.length === 0 ? (
-                                <p style={{ textAlign: 'center', color: '#888', marginTop: '40px', fontSize: '14px' }}>Aucune conversation en cours. Cliquez sur 📝 pour écrire à un étudiant.</p>
-                            ) : (
-                                conversations.map(conv => (
-                                    <div key={conv.id} onClick={() => setChatActif(conv)} style={{ display: 'flex', alignItems: 'center', padding: '15px 20px', borderBottom: '1px solid #f8f9fa', cursor: 'pointer', backgroundColor: 'white' }}>
-                                        <div style={{ width: '48px', height: '48px', backgroundColor: '#2563eb', color: 'white', borderRadius: '50%', marginRight: '15px', display: 'flex', justifyContent: 'center', alignItems: 'center', fontWeight: 'bold', fontSize: '16px', flexShrink: 0 }}>
-                                            {conv.nom.charAt(0).toUpperCase()}
-                                        </div>
-                                        
-                                        <div style={{ flex: 1, overflow: 'hidden' }}>
-                                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                                                <h3 style={{ margin: 0, fontSize: '15px', fontWeight: conv.nonLu > 0 ? '800' : '600' }}>{conv.nom}</h3>
-                                                <span style={{ fontSize: '12px', color: conv.nonLu > 0 ? '#2563eb' : '#94a3b8', fontWeight: conv.nonLu > 0 ? 'bold' : 'normal' }}>{conv.heure}</span>
-                                            </div>
-                                            <p style={{ margin: 0, fontSize: '14px', color: conv.nonLu > 0 ? '#1e293b' : '#64748b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontWeight: conv.nonLu > 0 ? '600' : 'normal' }}>
-                                                {conv.dernierMessage}
-                                            </p>
-                                        </div>
-
-                                        {conv.nonLu > 0 && (
-                                            <div style={{ backgroundColor: '#dc2626', color: 'white', fontSize: '10px', fontWeight: 'bold', width: '18px', height: '18px', borderRadius: '50%', display: 'flex', justifyContent: 'center', alignItems: 'center', marginLeft: '10px' }}>
-                                                {conv.nonLu}
-                                            </div>
-                                        )}
+                            {listeAffichee.map(conv => (
+                                <div key={conv.id} onClick={() => setChatActif(conv)} style={{ display: 'flex', alignItems: 'center', padding: '15px 20px', borderBottom: '1px solid #f8f9fa', cursor: 'pointer', backgroundColor: 'white' }}>
+                                    {renderAvatar(conv)}
+                                    <div style={{ flex: 1, overflow: 'hidden' }}>
+                                        <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 'bold' }}>{conv.nom}</h3>
+                                        <p style={{ margin: 0, fontSize: '14px', color: '#64748b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{conv.dernierMessage}</p>
                                     </div>
-                                ))
-                            )}
+                                    {conv.nonLu > 0 && <div style={{ backgroundColor: '#dc2626', color: 'white', fontSize: '10px', fontWeight: 'bold', width: '18px', height: '18px', borderRadius: '50%', display: 'flex', justifyContent: 'center', alignItems: 'center', marginLeft: '10px' }}>{conv.nonLu}</div>}
+                                </div>
+                            ))}
                         </main>
-
-                        <nav className="bottom-nav">
-                            <button className="nav-icon" onClick={() => window.location.href = "home.html"}>🏠</button>
-                            <button className="nav-icon">🔍</button>
-                            <button className="nav-add-btn">➕</button>
-                            
-                            {/* LE VRAI BOUTON MESSAGE DYNAMIQUE (Comme sur home.html) */}
-                            <button className="nav-icon active-nav" onClick={() => window.location.href = "conversation.html"} style={{ position: 'relative' }}>
-                                💬
-                                {notifsGlobales > 0 && (
-                                    <span style={{ position: 'absolute', top: '-4px', right: '-4px', backgroundColor: '#dc2626', color: 'white', fontSize: '10px', fontWeight: 'bold', borderRadius: '50%', width: '16px', height: '16px', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-                                        {notifsGlobales}
-                                    </span>
-                                )}
-                            </button>
-
-                            <button className="nav-icon" onClick={() => window.location.href = "parametres.html"}>👤</button>
-                        </nav>
+                        {composantNavigationBas}
                     </div>
                 );
             }
 
-            // ==========================================
-            // VUE 2 : L'INTÉRIEUR D'UNE CONVERSATION
-            // ==========================================
+            // Rendu de la vue Chat ou Paramètres
             return (
-                <div className="app-container" style={{ display: 'flex', flexDirection: 'column', height: '100vh', backgroundColor: '#fcfcfc' }}>
-                    
-                    <header style={{ padding: '15px 20px', backgroundColor: 'white', borderBottom: '1px solid #eee', display: 'flex', alignItems: 'center', gap: '15px', position: 'sticky', top: 0, zIndex: 10 }}>
-                        <button onClick={() => { setChatActif(null); chargerConversations(); }} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer', color: '#2563eb' }}>❮</button>
-                        <div style={{ width: '35px', height: '35px', backgroundColor: '#2563eb', color: 'white', borderRadius: '50%', display: 'flex', justifyContent: 'center', alignItems: 'center', fontWeight: 'bold', fontSize: '14px' }}>
-                            {chatActif.nom.charAt(0).toUpperCase()}
+                <div className="app-container" style={{ display: 'flex', flexDirection: 'column', height: '100vh', backgroundColor: '#fcfcfc', paddingBottom: '60px' }}>
+                    <header style={{ padding: '15px 20px', backgroundColor: 'white', borderBottom: '1px solid #eee', display: 'flex', alignItems: 'center', justifyContent: 'space-between', position: 'sticky', top: 0, zIndex: 10 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
+                            <button onClick={() => { setChatActif(null); setVoirParametres(false); }} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer', color: '#2563eb' }}>❮</button>
+                            {renderAvatarSmall(chatActif)}
+                            <h1 style={{ margin: 0, fontSize: '17px', fontWeight: 'bold' }}>{chatActif.nom}</h1>
                         </div>
-                        <h1 style={{ margin: 0, fontSize: '17px', fontWeight: 'bold' }}>{chatActif.nom}</h1>
+                        {chatActif.type === 'groupe' && (
+                            <button onClick={ouvrirParametres} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>⚙️</button>
+                        )}
                     </header>
 
-                    <main style={{ flex: 1, overflowY: 'auto', padding: '15px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                        {messages.length === 0 ? (
-                            <p style={{ textAlign: 'center', color: '#999', fontSize: '13px', marginTop: '20px' }}>Aucun historique. Dites bonjour !</p>
-                        ) : (
-                            messages.map((msg) => {
-                                const cEstMoi = msg.id_expediteur == id_user;
-                                return (
-                                    <div key={msg.id_message} style={{ 
-                                        alignSelf: cEstMoi ? 'flex-end' : 'flex-start',
-                                        backgroundColor: cEstMoi ? '#2563eb' : '#e5e7eb',
-                                        color: cEstMoi ? 'white' : 'black',
-                                        padding: '12px 16px',
-                                        borderRadius: cEstMoi ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
-                                        maxWidth: '75%',
-                                        boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
-                                    }}>
-                                        <p style={{ margin: 0, fontSize: '15px', lineHeight: '1.4' }}>{msg.contenu}</p>
-                                    </div>
-                                );
-                            })
-                        )}
-                    </main>
+                    {voirParametres ? (
+                        <main style={{ flex: 1, overflowY: 'auto', padding: '20px', backgroundColor: '#f1f5f9' }}>
+                            {/* Section Informations du groupe et Édition */}
+                            <div style={{ backgroundColor: 'white', padding: '15px', borderRadius: '10px', marginBottom: '20px', textAlign: 'center', position: 'relative' }}>
+                                {infosGroupe.mon_role === 'admin' && (
+                                    <button onClick={() => setModeEditionGroupe(!modeEditionGroupe)} style={{ position: 'absolute', top: '10px', right: '10px', background: 'none', border: 'none', cursor: 'pointer', color: '#2563eb', fontSize: '12px', fontWeight: 'bold' }}>
+                                        {modeEditionGroupe ? "Annuler" : "Modifier"}
+                                    </button>
+                                )}
 
-                    <div style={{ padding: '10px 15px', backgroundColor: 'white', borderTop: '1px solid #ddd', paddingBottom: '25px' }}>
-                        <form onSubmit={handleEnvoyerMessage} style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-                            <input 
-                                type="text" 
-                                placeholder="Écrire un message..." 
-                                value={nouveauMessage}
-                                onChange={(e) => setNouveauMessage(e.target.value)}
-                                style={{ flex: 1, padding: '12px 20px', borderRadius: '25px', border: '1px solid #ccc', outline: 'none', fontSize: '15px' }}
-                            />
-                            {nouveauMessage.trim() && (
-                                <button type="submit" style={{ backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: '50%', width: '40px', height: '40px', display: 'flex', justifyContent: 'center', alignItems: 'center', cursor: 'pointer', fontSize: '18px' }}>
-                                    ➤
+                                {!modeEditionGroupe ? (
+                                    <>
+                                        {infosGroupe.infos.profile_picture ? (
+                                            <img src={infosGroupe.infos.profile_picture} alt="Profil du groupe" style={{ width: '80px', height: '80px', borderRadius: '15px', marginBottom: '10px', objectFit: 'cover' }} />
+                                        ) : (
+                                            <div style={{ width: '80px', height: '80px', backgroundColor: '#16a34a', color: 'white', borderRadius: '15px', display: 'inline-flex', justifyContent: 'center', alignItems: 'center', fontSize: '30px', fontWeight: 'bold', marginBottom: '10px' }}>
+                                                {chatActif.nom.charAt(0).toUpperCase()}
+                                            </div>
+                                        )}
+                                        <h2 style={{ margin: '0 0 5px 0', fontSize: '18px' }}>{chatActif.nom}</h2>
+                                        <p style={{ margin: 0, fontSize: '14px', color: '#64748b' }}>{infosGroupe.infos.description || "Aucune description fournie."}</p>
+                                    </>
+                                ) : (
+                                    <form onSubmit={handleModifierGroupe} style={{ display: 'flex', flexDirection: 'column', gap: '10px', textAlign: 'left', marginTop: '20px' }}>
+                                        <label style={{ fontSize: '12px', fontWeight: 'bold' }}>URL de la photo de profil :</label>
+                                        <input type="text" value={editProfilePicture} onChange={(e) => setEditProfilePicture(e.target.value)} style={{ padding: '8px', borderRadius: '5px', border: '1px solid #ccc' }} />
+                                        <label style={{ fontSize: '12px', fontWeight: 'bold' }}>Description :</label>
+                                        <textarea value={editDescription} onChange={(e) => setEditDescription(e.target.value)} style={{ padding: '8px', borderRadius: '5px', border: '1px solid #ccc', resize: 'vertical' }} />
+                                        <button type="submit" style={{ padding: '10px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: '5px', fontWeight: 'bold' }}>Enregistrer les modifications</button>
+                                    </form>
+                                )}
+                            </div>
+                            
+                            {/* Section d'ajout de membres */}
+                            {infosGroupe.mon_role === 'admin' && (
+                                <div style={{ backgroundColor: 'white', padding: '15px', borderRadius: '10px', marginBottom: '20px' }}>
+                                    <h3 style={{ margin: '0 0 10px 0', fontSize: '14px' }}>Ajouter un membre</h3>
+                                    <form onSubmit={handleAjouterMembre} style={{ display: 'flex', gap: '10px' }}>
+                                        <input type="text" placeholder="Pseudo exact" value={pseudoAAjouter} onChange={(e) => setPseudoAAjouter(e.target.value)} style={{ flex: 1, padding: '8px', borderRadius: '5px', border: '1px solid #ccc' }} required />
+                                        <button type="submit" style={{ padding: '8px 15px', backgroundColor: '#16a34a', color: 'white', border: 'none', borderRadius: '5px' }}>Ajouter</button>
+                                    </form>
+                                </div>
+                            )}
+
+                            {/* Section des invitations en attente */}
+                            {infosGroupe.mon_role === 'admin' && infosGroupe.invitations && infosGroupe.invitations.length > 0 && (
+                                <div style={{ backgroundColor: 'white', padding: '15px', borderRadius: '10px', marginBottom: '20px' }}>
+                                    <h3 style={{ margin: '0 0 10px 0', fontSize: '14px' }}>Invitations en attente</h3>
+                                    {infosGroupe.invitations.map(inv => (
+                                        <div key={inv.id_invitation} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid #eee' }}>
+                                            <span style={{ fontSize: '14px' }}>{inv.invite}</span>
+                                            <span style={{ fontSize: '12px', color: '#64748b' }}>{inv.statut}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+
+                            {/* Liste des membres */}
+                            <div style={{ backgroundColor: 'white', padding: '15px', borderRadius: '10px' }}>
+                                <h3 style={{ margin: '0 0 15px 0', fontSize: '14px' }}>Membres</h3>
+                                {infosGroupe.membres.map(m => {
+                                    const estCreateur = m.id_user === infosGroupe.infos.id_createur;
+                                    const iconeRole = estCreateur ? '👑' : (m.role_groupe === 'admin' ? '🛡️' : '');
+                                    const estMute = m.mute_until && new Date(m.mute_until) > new Date();
+
+                                    return (
+                                        <div key={m.id_user} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: '1px solid #eee' }}>
+                                            <div>
+                                                <span style={{ fontWeight: 'bold' }}>{iconeRole} {m.pseudo}</span>
+                                                {estMute && <span style={{ marginLeft: '5px' }} title="Utilisateur restreint">🔇</span>}
+                                            </div>
+                                            
+                                            {infosGroupe.mon_role === 'admin' && m.id_user != id_user && !estCreateur && (
+                                                <div style={{ display: 'flex', gap: '5px' }}>
+                                                    <button onClick={() => handleModeration('mute', m.id_user, 60)} style={{ padding: '4px 8px', fontSize: '11px', backgroundColor: '#fef08a', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>Bloquer 1h</button>
+                                                    <button onClick={() => handleModeration('expulser', m.id_user)} style={{ padding: '4px 8px', fontSize: '11px', backgroundColor: '#fee2e2', color: '#b91c1c', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>Expulser</button>
+                                                </div>
+                                            )}
+                                        </div>
+                                    );
+                                })}
+                            </div>
+
+                            {/* Suppression du groupe */}
+                            {infosGroupe.mon_role === 'admin' && (
+                                <button onClick={handleSupprimerGroupe} style={{ width: '100%', padding: '12px', backgroundColor: '#fee2e2', color: '#b91c1c', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer', marginTop: '20px' }}>
+                                    Supprimer le groupe définitivement
                                 </button>
                             )}
-                        </form>
-                    </div>
+                        </main>
+                    ) : (
+                        <>
+                            <main style={{ flex: 1, overflowY: 'auto', padding: '15px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                                {messages.map((msg) => {
+                                    const cEstMoi = msg.id_expediteur == id_user;
+                                    return (
+                                        <div key={msg.id_message} style={{ alignSelf: cEstMoi ? 'flex-end' : 'flex-start', maxWidth: '75%', display: 'flex', flexDirection: 'column', alignItems: cEstMoi ? 'flex-end' : 'flex-start' }}>
+                                            {chatActif.type === 'groupe' && !cEstMoi && <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 'bold', marginBottom: '2px', marginLeft: '4px' }}>@{msg.expediteur_nom}</span>}
+                                            <div style={{ backgroundColor: cEstMoi ? (chatActif.type === 'prive' ? '#2563eb' : '#16a34a') : '#e5e7eb', color: cEstMoi ? 'white' : 'black', padding: '12px 16px', borderRadius: cEstMoi ? '18px 18px 4px 18px' : '18px 18px 18px 4px' }}>
+                                                <p style={{ margin: 0, fontSize: '15px' }}>{msg.contenu}</p>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </main>
+                            <div style={{ padding: '10px 15px', backgroundColor: 'white', borderTop: '1px solid #ddd' }}>
+                                <form onSubmit={handleEnvoyerMessage} style={{ display: 'flex', gap: '10px' }}>
+                                    <input type="text" placeholder="Écrire un message..." value={nouveauMessage} onChange={(e) => setNouveauMessage(e.target.value)} style={{ flex: 1, padding: '12px 20px', borderRadius: '25px', border: '1px solid #ccc' }} />
+                                    {nouveauMessage.trim() && <button type="submit" style={{ backgroundColor: chatActif.type === 'prive' ? '#2563eb' : '#16a34a', color: 'white', border: 'none', borderRadius: '50%', width: '40px', height: '40px' }}>➤</button>}
+                                </form>
+                            </div>
+                        </>
+                    )}
+                    {composantNavigationBas}
                 </div>
             );
         }
