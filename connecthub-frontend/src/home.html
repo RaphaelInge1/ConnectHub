@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ConnectHub - Accueil</title>
     <link rel="stylesheet" href="style.css">
+
     <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
     <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
     <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
@@ -19,22 +20,69 @@
         ];
 
         function Home() {
-            // On récupère le rôle et le pseudo dans la mémoire
             const role = localStorage.getItem("userRole") || "etudiant";
             const pseudo = localStorage.getItem("userPseudo") || "Utilisateur";
+            const userID = localStorage.getItem("userId");
 
             const [isModalOpen, setIsModalOpen] = React.useState(false);
             const [contenuPost, setContenuPost] = React.useState("");
-            
+            const [notifs, setNotifs] = React.useState(0);
+            const [savedIds, setSavedIds] = React.useState([]);
+            const [errorMessage, setErrorMessage] = React.useState("");
 
-            // Fonction pour publier un nouveau post
+            const lastScrollYRef = React.useRef(0);
+            const [isHeaderVisible, setIsHeaderVisible] = React.useState(true);
+
+            const handleEnregistrer = async (id_post) => {
+                if (!userID) {
+                    alert("Utilisateur non connecté.");
+                    return;
+                }
+
+                try {
+                    const response = await fetch('/ConnectHub/connecthub-backend/gerer_enregistrement.php', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            id_user: userID,
+                            id_post: id_post
+                        })
+                    });
+
+                    const data = await response.json();
+
+                    if (data.success) {
+setSavedIds(prev => {
+    const postId = Number(id_post);
+
+    if (data.action === 'ajoute') {
+        return [...prev, postId];
+    } else {
+        return prev.filter(id => Number(id) !== postId);
+    }
+});
+
+                        alert(
+                            data.action === 'ajoute'
+                                ? "Publication enregistrée !"
+                                : "Publication retirée des favoris."
+                        );
+                    } else {
+                        alert(data.message || "Erreur lors de l'enregistrement.");
+                    }
+                } catch (error) {
+                    console.error("Erreur enregistrement :", error);
+                    alert("Erreur lors de la connexion au serveur.");
+                }
+            };
+
             const handlePublier = async (e) => {
                 e.preventDefault();
                 
-                if (!contenuPost.trim()) return;//on retourne rien si c'est vide
-                
+                if (!contenuPost.trim()) return;
+
                 const userID = localStorage.getItem("userId") || 1;
-                
+
                 try {
                     const response = await fetch('../../connecthub-backend/creer_publication.php', {
                         method: 'POST',
@@ -46,91 +94,108 @@
                             id_user: userID
                         })
                     });
+
                     const data = await response.json();
 
                     if (data.success) {
                         setContenuPost("");
                         setIsModalOpen(false);
-                        window.location.reload(); // Recharge la page pour afficher le nouveau post
+                        window.location.reload();
                     } else {
-                        setError("Erreur lors de la publication : " + data.message);
+                        setErrorMessage("Erreur lors de la publication : " + (data.message || "inconnue"));
                     }
                 } catch (error) {
                     console.error("Erreur de connexion back-end:", error);
+                    setErrorMessage("Erreur de connexion au serveur.");
                 }
             };
 
-            // --- RADAR DE NOTIFICATIONS EN TEMPS RÉEL ---
-            const [notifs, setNotifs] = React.useState(0);
+            React.useEffect(() => {
+    if (!userID) return;
+
+    const loadSavedPosts = async () => {
+        try {
+            const response = await fetch(`/ConnectHub/connecthub-backend/get_enregistrements.php?id_user=${userID}`);
+            const data = await response.json();
+
+            if (data.success && Array.isArray(data.posts)) {
+                setSavedIds(data.posts.map(post => Number(post.id_post)));
+            }
+        } catch (error) {
+            console.error("Erreur chargement enregistrements :", error);
+        }
+    };
+
+    loadSavedPosts();
+}, [userID]);
 
             React.useEffect(() => {
-                const id_user = localStorage.getItem("userId");
-                if (!id_user) return;
+                if (!userID) return;
 
                 const checkNotifs = async () => {
                     try {
                         const response = await fetch('/ConnectHub/connecthub-backend/get_notifs.php', {
-                            method: 'POST', 
+                            method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ id_user: id_user })
+                            body: JSON.stringify({ id_user: userID })
                         });
+
                         const data = await response.json();
                         if (data.success) setNotifs(data.non_lus);
-                    } catch(e) {}
+                    } catch (e) {}
                 };
 
-                checkNotifs(); // 1er check immédiat
-                const interval = setInterval(checkNotifs, 3000); // Radar qui tourne toutes les 3 secondes !
+                checkNotifs();
+                const interval = setInterval(checkNotifs, 3000);
                 return () => clearInterval(interval);
-            }, []);
-            // --------------------------------------------
-
-            // SYSTÈME DE DÉFILEMENT 
-            const [isHeaderVisible, setIsHeaderVisible] = React.useState(true);
-            const [lastScrollY, setLastScrollY] = React.useState(0);
+            }, [userID]);
 
             React.useEffect(() => {
                 const handleScroll = () => {
                     const currentScrollY = window.scrollY;
-                    // Si on descend et qu'on a passé les 50 premiers pixels, on cache
-                    if (currentScrollY > lastScrollY && currentScrollY > 50) {
+
+                    if (currentScrollY > lastScrollYRef.current && currentScrollY > 50) {
                         setIsHeaderVisible(false);
                     } else {
-                        // Si on remonte, on affiche
                         setIsHeaderVisible(true);
                     }
-                    setLastScrollY(currentScrollY);
+
+                    lastScrollYRef.current = currentScrollY;
                 };
 
                 window.addEventListener('scroll', handleScroll);
                 return () => window.removeEventListener('scroll', handleScroll);
-            }, [lastScrollY]);
+            }, []);
 
-            // Fonction pour se déconnecter
             const handleLogout = () => {
-                localStorage.removeItem("userRole"); 
-                window.location.href = "connexion.html"; 
+                localStorage.removeItem("userRole");
+                localStorage.removeItem("userPseudo");
+                localStorage.removeItem("userId");
+                window.location.href = "connexion.html";
             };
 
             return (
                 <div className="app-container">
                     
-                    {/* L'en-tête qui bouge avec le scroll */}
-                    <header style={{ 
-                        padding: '15px 20px', 
-                        backgroundColor: 'rgba(255, 255, 255, 0.95)', 
-                        borderBottom: '1px solid #eaeaea', 
-                        position: 'fixed', 
-                        top: 0, left: 0, right: 0, 
-                        zIndex: 100,
-                        transition: 'transform 0.3s ease-in-out',
-                        transform: isHeaderVisible ? 'translateY(0)' : 'translateY(-100%)' 
-                    }}>
+                    <header
+                        style={{
+                            padding: '15px 20px',
+                            backgroundColor: 'rgba(255, 255, 255, 0.95)',
+                            borderBottom: '1px solid #eaeaea',
+                            position: 'fixed',
+                            top: 0,
+                            left: 0,
+                            right: 0,
+                            zIndex: 100,
+                            transition: 'transform 0.3s ease-in-out',
+                            transform: isHeaderVisible ? 'translateY(0)' : 'translateY(-100%)'
+                        }}
+                    >
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                            
-                            {/* Côté Gauche : Textes */}
                             <div>
-                                <h1 style={{ margin: '0 0 8px 0', fontSize: '22px', color: '#2563eb', fontWeight: '800' }}>ConnectHub</h1>
+                                <h1 style={{ margin: '0 0 8px 0', fontSize: '22px', color: '#2563eb', fontWeight: '800' }}>
+                                    ConnectHub
+                                </h1>
                                 <p style={{ margin: '0 0 4px 0', color: '#666', fontSize: '13px' }}>
                                     Bonjour, <strong>{pseudo}</strong> 👋
                                 </p>
@@ -139,24 +204,29 @@
                                 </h2>
                             </div>
 
-                            {/* Côté Droit : Cloche en haut, Quitter en bas */}
                             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '5px' }}>
                                 <span style={{ fontSize: '28px', cursor: 'pointer', lineHeight: '1' }}>🔔</span>
-                                <button 
-                                    onClick={handleLogout} 
-                                    style={{ backgroundColor: 'transparent', color: '#dc2626', border: '1px solid #dc2626', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
+                                <button
+                                    onClick={handleLogout}
+                                    style={{
+                                        backgroundColor: 'transparent',
+                                        color: '#dc2626',
+                                        border: '1px solid #dc2626',
+                                        padding: '3px 8px',
+                                        borderRadius: '6px',
+                                        fontSize: '11px',
+                                        fontWeight: 'bold',
+                                        cursor: 'pointer'
+                                    }}
                                 >
                                     Quitter
                                 </button>
                             </div>
-
                         </div>
                     </header>
 
-                    {/* Un espace invisible pour éviter que le premier post ne soit caché sous l'en-tête fixe */}
                     <div style={{ height: '110px' }}></div>
 
-                    {/* LA MAGIE DU CAMÉLÉON : Ceci ne s'affiche QUE si on est admin */}
                     {role === "admin" && (
                         <div className="admin-banner">
                             🛠️ Mode Administrateur Activé
@@ -168,29 +238,57 @@
                         <button className="tab">@ Utilisateurs</button>
                     </nav>
 
-                    <main className="feed">
-                        {faussesPublications.map(post => (
-                            <article key={post.id} className="post">
-                                <div className="post-header">
-                                    <div className="post-author">
-                                        <div className="avatar"></div>
-                                        <span className="username">{post.username}</span>
-                                    </div>
-                                    <button className="post-options-btn">⋮</button>
-                                </div>
-                                
-                                <div className="post-content"><p>{post.content}</p></div>
-                                <div className="post-image-placeholder"><span>{post.imageText}</span></div>
+                    {errorMessage && (
+                        <div style={{
+                            margin: '10px 20px',
+                            padding: '10px',
+                            backgroundColor: '#fee2e2',
+                            color: '#991b1b',
+                            borderRadius: '8px'
+                        }}>
+                            {errorMessage}
+                        </div>
+                    )}
 
-                                <div className="post-footer">
-                                    <div className="post-actions-left">
-                                        <button className="action-btn">❤️ {post.likes}</button>
-                                        <button className="action-btn">💬 ...</button>
+                    <main className="feed">
+                        {faussesPublications.map(post => {
+                            const isSaved = savedIds.includes(Number(post.id));
+
+                            return (
+                                <article key={post.id} className="post">
+                                    <div className="post-header">
+                                        <div className="post-author">
+                                            <div className="avatar"></div>
+                                            <span className="username">{post.username}</span>
+                                        </div>
+                                        <button className="post-options-btn">⋮</button>
                                     </div>
-                                    <button className="action-btn">🔖</button>
-                                </div>
-                            </article>
-                        ))}
+                                    
+                                    <div className="post-content">
+                                        <p>{post.content}</p>
+                                    </div>
+
+                                    <div className="post-image-placeholder">
+                                        <span>{post.imageText}</span>
+                                    </div>
+
+                                    <div className="post-footer">
+                                        <div className="post-actions-left">
+                                            <button className="action-btn">❤️ {post.likes}</button>
+                                            <button className="action-btn">💬 ...</button>
+                                        </div>
+
+                                        <button
+                                            className="action-btn"
+                                            onClick={() => handleEnregistrer(post.id)}
+                                            title={isSaved ? "Retirer des favoris" : "Enregistrer"}
+                                        >
+                                            {isSaved ? "🚫" : "💾"}
+                                        </button>
+                                    </div>
+                                </article>
+                            );
+                        })}
                     </main>
 
                     {isModalOpen && (
@@ -198,15 +296,19 @@
                             <div className="modal-content">
                                 <h3>Nouvelle Publication</h3>
                                 <form onSubmit={handlePublier}>
-                                    <textarea 
-                                        placeholder="Quoi de neuf aujourd'hui ?" 
+                                    <textarea
+                                        placeholder="Quoi de neuf aujourd'hui ?"
                                         value={contenuPost}
                                         onChange={(e) => setContenuPost(e.target.value)}
                                         rows="5"
                                         required
                                     />
                                     <div className="modal-actions">
-                                        <button type="button" className="btn-annuler" onClick={() => setIsModalOpen(false)}>
+                                        <button
+                                            type="button"
+                                            className="btn-annuler"
+                                            onClick={() => setIsModalOpen(false)}
+                                        >
                                             Annuler
                                         </button>
                                         <button type="submit" className="btn-valider">
@@ -221,15 +323,33 @@
                     <nav className="bottom-nav">
                         <button className="nav-icon" onClick={() => window.location.href = "home.html"}>🏠</button>
                         <button className="nav-icon">🔍</button>
-                        
-                        <button className="nav-add-btn" onClick={() => setIsModalOpen(true)}>➕</button>
-                        
 
-                        {/* BOUTON MESSAGE AVEC LE RADAR DYNAMIQUE */}
-                        <button className="nav-icon" onClick={() => window.location.href = "conversation.html"} style={{ position: 'relative' }}>
+                        <button className="nav-add-btn" onClick={() => setIsModalOpen(true)}>➕</button>
+
+                        <button
+                            className="nav-icon"
+                            onClick={() => window.location.href = "conversation.html"}
+                            style={{ position: 'relative' }}
+                        >
                             💬
                             {notifs > 0 && (
-                                <span style={{ position: 'absolute', top: '-4px', right: '-4px', backgroundColor: '#dc2626', color: 'white', fontSize: '10px', fontWeight: 'bold', borderRadius: '50%', width: '16px', height: '16px', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+                                <span
+                                    style={{
+                                        position: 'absolute',
+                                        top: '-4px',
+                                        right: '-4px',
+                                        backgroundColor: '#dc2626',
+                                        color: 'white',
+                                        fontSize: '10px',
+                                        fontWeight: 'bold',
+                                        borderRadius: '50%',
+                                        width: '16px',
+                                        height: '16px',
+                                        display: 'flex',
+                                        justifyContent: 'center',
+                                        alignItems: 'center'
+                                    }}
+                                >
                                     {notifs}
                                 </span>
                             )}
