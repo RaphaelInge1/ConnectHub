@@ -22,6 +22,39 @@
             // On récupère le rôle et le pseudo dans la mémoire
             const role = localStorage.getItem("userRole") || "etudiant";
             const pseudo = localStorage.getItem("userPseudo") || "Utilisateur";
+            
+            // Etat pour le nouveau post
+            const [newPublications, setNewPublications] = React.useState("");
+
+            const handlePublier = async (e) => {
+                e.preventDefault();
+                
+                if (!newPublications.trim()) return;//on retourne rien si c'est vide
+                
+                const userID = localStorage.getItem("userId") || 1;
+                
+                try {
+                    const response = await fetch('creer_publication.php', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            contenu: newPublications,
+                            id_user: userID
+                        })
+                    });
+                    const data = await response.json();
+
+                    if (data.success) {
+                        setNewPublications("");
+                    } else {
+                        setError("Erreur lors de la publication : " + data.message);
+                    }
+                } catch (error) {
+                    console.error("Erreur de connexion:", error);
+                }
+            };
 
             // --- RADAR DE NOTIFICATIONS EN TEMPS RÉEL ---
             const [notifs, setNotifs] = React.useState(0);
