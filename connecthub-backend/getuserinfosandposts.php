@@ -21,7 +21,7 @@ try {
 
     //Recup utilisateur
     $stmt = $pdo->prepare("
-        SELECT id_user, pseudo, email, mot_de_passe, role, est_premium, date_inscription bio, profile_picture, universite
+        SELECT id_user, pseudo, email, mot_de_passe, role, est_premium, date_inscription, bio, profile_picture, universite
         FROM Utilisateur
         WHERE id_user = ?
     ");
