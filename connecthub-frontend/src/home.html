@@ -30,16 +30,24 @@
             // États pour la création de publication
             const [isModalOpen, setIsModalOpen] = React.useState(false);
             const [contenuPost, setContenuPost] = React.useState("");
+            const [fichierSelectionne, setFichierSelectionne] = React.useState(null);
             const [errorMessage, setErrorMessage] = React.useState("");
 
             // États pour le défilement dynamique de l'en-tête
             const lastScrollYRef = React.useRef(0);
             const [isHeaderVisible, setIsHeaderVisible] = React.useState(true);
 
+            // Gestion du changement de fichier
+            const handleFileChange = (e) => {
+                if (e.target.files && e.target.files[0]) {
+                    setFichierSelectionne(e.target.files[0]);
+                }
+            };
+
             // Récupération des publications
             const chargerPublications = async () => {
                 try {
-                    const response = await fetch('/ConnectHub/connecthub-backend/get_publications.php');
+                    const response = await fetch('../../connecthub-backend/get_publications.php');
                     const data = await response.json();
                     if (data.success && Array.isArray(data.publications)) {
                         setPublications(data.publications);
@@ -53,7 +61,7 @@
             const loadSavedPosts = async () => {
                 if (!userID) return;
                 try {
-                    const response = await fetch(`/ConnectHub/connecthub-backend/get_enregistrements.php?id_user=${userID}`);
+                    const response = await fetch('../../connecthub-backend/get_enregistrements.php?id_user=${userID}');
                     const data = await response.json();
                     if (data.success && Array.isArray(data.posts)) {
                         setSavedIds(data.posts.map(post => Number(post.id_post)));
@@ -76,7 +84,7 @@
                 if (!userID) return;
                 const checkNotifs = async () => {
                     try {
-                        const response = await fetch('/ConnectHub/connecthub-backend/get_notifs.php', {
+                        const response = await fetch('../../connecthub-backend/get_notifs.php', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({ id_user: userID })
@@ -117,7 +125,7 @@
                 const postId = Number(id_post);
 
                 try {
-                    const response = await fetch('/ConnectHub/connecthub-backend/gerer_enregistrement.php', {
+                    const response = await fetch('../../connecthub-backend/gerer_enregistrement.php', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ id_user: userID, id_post: postId })
@@ -146,18 +154,29 @@
             // Action : Publier un nouveau contenu
             const handlePublier = async (e) => {
                 e.preventDefault();
-                if (!contenuPost.trim()) return;
+                if (!contenuPost.trim() && !fichierSelectionne) return;
+
+                const userID = localStorage.getItem("userId") || 1;
+
+                const formData = new FormData();
+                formData.append('contenu', contenuPost);
+                formData.append('id_user', userID);
+
+                if (fichierSelectionne) {
+                    formData.append('media', fichierSelectionne);
+                }
 
                 try {
-                    const response = await fetch('/ConnectHub/connecthub-backend/creer_publication.php', {
+                    const response = await fetch('../../connecthub-backend/creer_publication.php', {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ contenu: contenuPost, id_user: userID })
+                        body: formData
                     });
+
                     const data = await response.json();
 
                     if (data.success) {
                         setContenuPost("");
+                        setFichierSelectionne(null);
                         setIsModalOpen(false);
                         chargerPublications();
                     } else {
@@ -303,8 +322,14 @@
                                         required
                                     />
                                     
-                                    <input type="file" id="input-photo" accept="image/*,video/*" style={{ display: 'none' }} />
-                                    <input type="file" id="input-fichier" accept=".pdf,.doc,.docx,.txt" style={{ display: 'none' }} />
+                                    <input type="file" id="input-photo" accept="image/*,video/*" style={{ display: 'none' }} onChange={handleFileChange}/>
+                                    <input type="file" id="input-fichier" accept=".pdf,.doc,.docx,.txt" style={{ display: 'none' }} onChange={handleFileChange}/>
+
+                                    {fichierSelectionne && (
+                                        <div style={{ margin: '10px 0', fontSize: '13px', color: '#10b981', fontWeight: 'bold' }}>
+                                            📎 Fichier prêt : {fichierSelectionne.name}
+                                        </div>
+                                    )}
 
                                     <div className="modal-actions">
                                         <button type="button" className="btn-photo" onClick={() => document.getElementById('input-photo').click()}>
