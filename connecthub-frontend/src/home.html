@@ -365,8 +365,8 @@
 
                     <nav className="bottom-nav">
                         <button className="nav-icon active-nav" onClick={() => window.location.href = "home.html"}>🏠</button>
-                        <button className="nav-icon" onClick={() => window.location.href = "recherche.html"}>🔍</button>
-                        <button className="nav-add-btn" onClick={() => window.location.href = "nouvelle_publication.html"}>➕</button>
+                        <button className="nav-icon-search" onClick={()=> window.location.href = "recherche.html"}>🔍</button>
+                        <button className="nav-add-btn" onClick={() => setIsModalOpen(true)}>➕</button>
                         <button className="nav-icon" onClick={() => window.location.href = "conversation.html"} style={{ position: 'relative' }}>
                             💬 {notifs > 0 && <span style={{ position: 'absolute', top: '-4px', right: '-4px', backgroundColor: '#dc2626', color: 'white', fontSize: '10px', fontWeight: 'bold', borderRadius: '50%', width: '16px', height: '16px', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>{notifs}</span>}
                         </button>

@@ -207,6 +207,9 @@ CREATE TABLE IF NOT EXISTS `publication` (
   KEY `id_user` (`id_user`),
   KEY `id_fil` (`id_fil`)
 ) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- rajouter nombre de likes:
+-- `likes` int(11) DEFAULT NULL,
+
 
 -- --------------------------------------------------------
 
