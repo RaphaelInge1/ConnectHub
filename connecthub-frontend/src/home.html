@@ -234,13 +234,13 @@
                     {/* Navigation des onglets */}
                     <nav className="tabs">
                         <button 
-                            className={`tab ${ongletActif === "hashtag" ? "active" : ""}`} 
+                            className={'tab ${ongletActif === "hashtag" ? "active" : ""}'} 
                             onClick={() => setOngletActif("hashtag")}
                         >
                             # Hashtag
                         </button>
                         <button 
-                            className={`tab ${ongletActif === "utilisateurs" ? "active" : ""}`} 
+                            className={'tab ${ongletActif === "utilisateurs" ? "active" : ""}'} 
                             onClick={() => setOngletActif("utilisateurs")}
                         >
                             @ Utilisateurs
@@ -260,6 +260,45 @@
                                 <p style={{ textAlign: 'center', color: '#888', marginTop: '40px' }}>Aucune publication pour le moment.</p>
                             ) : (
                                 publications.map(post => {
+
+                                    post.url_fichier && (
+                                        <div className="post-media-container" style={{ marginTop: '12px', marginBottom: '12px' }}>
+                                            {/* CAS 1 : Si le fichier est une image (photo) */}
+                                            {(post.type_media === 'photo' || post.url_fichier.match(/\.(jpeg|jpg|gif|png)$/i)) ? (
+                                                <img 
+                                                    src={'../../connecthub-backend/${post.url_fichier}'} 
+                                                    alt="Média de la publication" 
+                                                    style={{ width: '100%', borderRadius: '8px', maxHeight: '400px', objectFit: 'cover' }} 
+                                                />
+                                            ) : (
+                                                /* CAS 2 : Si c'est un autre type de fichier (PDF, Document, etc.) */
+                                                <div style={{ 
+                                                    display: 'flex', 
+                                                    aligners: 'center', 
+                                                    alignItems: 'center',
+                                                    gap: '12px', 
+                                                    padding: '12px', 
+                                                    backgroundColor: '#f1f5f9', 
+                                                    borderRadius: '8px', 
+                                                    border: '1px solid #e2e8f0' 
+                                                }}>
+                                                    <span style={{ fontSize: '24px' }}>📄</span>
+                                                    <div style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                                        <span style={{ display: 'block', fontSize: '11px', color: '#64748b', textTransform: 'uppercase', fontWeight: 'bold' }}>Pièce jointe</span>
+                                                        <a 
+                                                            href={'../../connecthub-backend/${post.url_fichier}'} 
+                                                            target="_blank" 
+                                                            rel="noopener noreferrer" 
+                                                            style={{ color: '#2563eb', fontWeight: 'bold', textDecoration: 'none', fontSize: '14px' }}
+                                                        >
+                                                            Ouvrir / Télécharger le document
+                                                        </a>
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </div>
+                                    )
+
                                     const isSaved = savedIds.includes(Number(post.id_post));
 
                                     return (
