@@ -386,3 +386,109 @@ body {
     margin-top: 4px; /* Un tout petit espace naturel */
     padding-left: 5px;
 }
+
+
+.modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.5);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000; /* Priorité absolue sur l'affichage */
+    padding: 20px;
+}
+
+/* La boîte blanche au centre */
+.modal-content {
+    background-color: white;
+    width: 100%;
+    max-width: 500px;
+    border-radius: 15px;
+    padding: 20px;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+    animation: apparitionModal 0.3s ease-out;
+}
+
+.modal-content h3 {
+    margin-bottom: 15px;
+    font-size: 18px;
+    color: #333;
+}
+
+/* Zone de texte */
+.modal-content textarea {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    font-size: 15px;
+    resize: none; /* Empêche de déformer la boîte */
+    outline: none;
+    font-family: sans-serif;
+}
+
+.modal-content textarea:focus {
+    border-color: #2563eb; /* Bordure bleue quand on écrit */
+}
+
+/* Alignement des boutons alignés à droite */
+.modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 15px;
+}
+
+/* Boutons de la modale */
+.btn-annuler {
+    background-color: #e5e7eb;
+    color: #4b5563;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 20px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.btn-valider {
+    background-color: #2563eb;
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 20px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+/* Petite animation d'ouverture */
+@keyframes apparitionModal {
+    from {
+        transform: scale(0.9);
+        opacity: 0;
+    }
+    to {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+/* Style de secours pour le badge de notif s'il manquait */
+.badge-notif {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    background-color: #dc2626;
+    color: white;
+    fontSize: 10px;
+    font-weight: bold;
+    border-radius: 50%;
+    width: 16px;
+    height: 16px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
