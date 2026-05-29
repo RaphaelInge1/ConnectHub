@@ -35,8 +35,12 @@
         const data = await reponse.json();
 
         if (data.success === true) {
-            // Le PHP a dit OK : on sauvegarde le rôle et on rentre !
+            // Le PHP a dit OK : on sauvegarde toutes les infos de l'utilisateur !
             localStorage.setItem("userRole", data.role);
+            localStorage.setItem("userId", data.id_user);
+            localStorage.setItem("userPseudo", data.pseudo);
+            
+            // Et on l'envoie sur le fil d'actualité
             window.location.href = "home.html";
         } else {
             // Le PHP a dit NON : on affiche son message d'erreur
