@@ -343,7 +343,45 @@
                                     </form>
                                 </div>
                             )}
-
+                            {/* Bouton Quitter le groupe (visible seulement si l'utilisateur n'est pas le créateur) */}
+{infosGroupe.mon_role !== 'createur' && (
+    <button 
+        onClick={async () => {
+            if (window.confirm("Êtes-vous sûr de vouloir quitter ce groupe ?")) {
+                try {
+                    const res = await fetch('/ConnectHub/connecthub-backend/groupe_action.php', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ 
+                            action: 'quitter', 
+                            id_user: id_user, 
+                            id_groupe: chatActif.id 
+                        })
+                    });
+                    const data = await res.json();
+                    if (data.success) {
+                        setChatActif(null); // On ferme la discussion
+                        chargerConversations(); // On rafraîchit la liste
+                    } else {
+                        alert(data.message);
+                    }
+                } catch(e) { alert("Erreur réseau"); }
+            }
+        }}
+        style={{ 
+            marginTop: '20px',
+            backgroundColor: '#ef4444', 
+            color: 'white', 
+            padding: '10px 20px', 
+            borderRadius: '8px', 
+            border: 'none', 
+            cursor: 'pointer',
+            width: '100%' 
+        }}
+    >
+        Quitter le groupe
+    </button>
+)}
                             {/* Section des invitations en attente */}
                             {infosGroupe.mon_role === 'admin' && infosGroupe.invitations && infosGroupe.invitations.length > 0 && (
                                 <div style={{ backgroundColor: 'white', padding: '15px', borderRadius: '10px', marginBottom: '20px' }}>

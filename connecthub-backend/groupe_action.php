@@ -106,6 +106,13 @@ if(!empty($data->action) && !empty($data->id_user) && !empty($data->id_groupe)) 
             exit;
         }
 
+        // Quitter un groupe de son plein gré
+        if($data->action === 'quitter') {
+            $pdo->prepare("DELETE FROM Membre_Groupe WHERE id_groupe = :g AND id_user = :u")->execute(['g' => $data->id_groupe, 'u' => $data->id_user]);
+            echo json_encode(["success" => true, "message" => "Vous avez quitté le groupe."]);
+            exit;
+        }
+
         echo json_encode(["success" => false, "message" => "Action invalide."]);
 
     } catch(Exception $e) {
