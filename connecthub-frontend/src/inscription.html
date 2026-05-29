@@ -8,7 +8,6 @@
     <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
     <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
     <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-    
 </head>
 <body>
 
@@ -16,24 +15,249 @@
 
     <script type="text/babel">
         function SignupPage() {
-            return (
-                <div className="signup-container">
-                    <h1 className="logo-title">ConnectHub</h1>
-                    <p className="signup-subtitle">Créez votre compte pour rejoindre la communauté</p>
-                    
-                    <form className="signup-form">
-                        <input type="text" placeholder="Nom d'utilisateur" required />
-                        <input type="email" placeholder="Email" required />
-                        <input type="password" placeholder="Mot de passe" required />
-                        <button type="submit" className="signup-button">S'inscrire</button>
-                    </form>
+            // --- ÉTATS POUR LES INFORMATIONS DE BASE ---
+            const [pseudo, setPseudo] = React.useState("");
+            const [email, setEmail] = React.useState("");
+            const [password, setPassword] = React.useState("");
+            const [universite, setUniversite] = React.useState("");
+            const [role, setRole] = React.useState("lambda"); 
+            
+            // --- ÉTATS POUR LA CARTE BLEUE PREMIUM ---
+            const [estPremium, setEstPremium] = React.useState(false);
+            const [numeroCarte, setNumeroCarte] = React.useState("");
+            const [dateCarte, setDateCarte] = React.useState("");
+            const [cvcCarte, setCvcCarte] = React.useState("");
+            
+            // --- ÉTAT UNIQUE POUR TOUTES LES ERREURS ---
+            const [errors, setErrors] = React.useState({});
 
-                    <p className="login-link">Vous avez déjà un compte ? <a href="connexion.html">Connectez-vous</a></p>
+            // --- FONCTIONS DE FORMATAGE EN TEMPS RÉEL ---
+
+            // 1. Numéro de carte (Espace tous les 4 chiffres)
+            const handleNumeroChange = (e) => {
+                let valeur = e.target.value.replace(/\D/g, '').substring(0, 16);
+                valeur = valeur.replace(/(\d{4})(?=\d)/g, '$1 ');
+                setNumeroCarte(valeur);
+                setErrors({...errors, numeroCarte: null}); // Efface l'erreur dès qu'on retape
+            };
+
+            // 2. Date d'expiration (Ajout automatique du slash / )
+            const handleDateChange = (e) => {
+                let valeur = e.target.value.replace(/\D/g, '');
+                if (valeur.length >= 2) {
+                    let mois = parseInt(valeur.substring(0, 2));
+                    if (mois > 12) valeur = "12" + valeur.substring(2);
+                    if (mois === 0) valeur = "01" + valeur.substring(2);
+                }
+                if (valeur.length > 2) {
+                    valeur = valeur.substring(0, 2) + '/' + valeur.substring(2, 4);
+                }
+                setDateCarte(valeur);
+                setErrors({...errors, dateCarte: null});
+            };
+
+            // 3. Code CVC (Bloqué à 3 chiffres maximum)
+            const handleCvcChange = (e) => {
+                let valeur = e.target.value.replace(/\D/g, '').substring(0, 3);
+                setCvcCarte(valeur);
+                setErrors({...errors, cvcCarte: null});
+            };
+
+            // --- SOUMISSION DU FORMULAIRE ---
+            const handleSignup = async (e) => {
+                e.preventDefault();
+                let nouvellesErreurs = {}; 
+
+                // Vérification des champs obligatoires du profil
+                if (!pseudo) nouvellesErreurs.pseudo = "Le pseudo est obligatoire.";
+                if (!email) nouvellesErreurs.email = "L'email est obligatoire.";
+                else if (!email.includes("@")) nouvellesErreurs.email = "Format d'email invalide.";
+                if (!password) nouvellesErreurs.password = "Le mot de passe est obligatoire.";
+
+                // Vérification des champs bancaires (seulement si Premium coché)
+                if (estPremium) {
+                    if (numeroCarte.length !== 19) nouvellesErreurs.numeroCarte = "La carte doit contenir 16 chiffres.";
+                    if (dateCarte.length !== 5) nouvellesErreurs.dateCarte = "Format MM/AA requis.";
+                    else {
+                        const anneeSaisie = parseInt(dateCarte.substring(3, 5));
+                        const anneeActuelle = parseInt(new Date().getFullYear().toString().substring(2, 4));
+                        if (anneeSaisie < anneeActuelle) nouvellesErreurs.dateCarte = "Carte expirée.";
+                    }
+                    if (cvcCarte.length !== 3) nouvellesErreurs.cvcCarte = "Le CVC doit avoir 3 chiffres.";
+                }
+
+                // On applique les erreurs à l'affichage
+                setErrors(nouvellesErreurs);
+
+                // Si le tableau contient au moins une erreur, on bloque l'envoi PHP
+                if (Object.keys(nouvellesErreurs).length > 0) return;
+                
+                try {
+                    // Connexion au fichier PHP via chemin absolu
+                    const response = await fetch('/ConnectHub/connecthub-backend/inscription.php', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ 
+                            pseudo: pseudo, 
+                            email: email, 
+                            password: password, 
+                            universite: universite || "None", // Envoie "None" si la case est vide !
+                            role: role,
+                            estPremium: estPremium 
+                        })
+                    });
+                    
+                    const data = await response.json();
+
+                    if (data.success === true) {
+                        // Inscription validée : direction la page de connexion
+                        window.location.href = "connexion.html";
+                    } else {
+                        // Récupération de l'erreur envoyée par MySQL (ex: pseudo ou mail doublon)
+                        setErrors({ backend: data.message });
+                    }
+                } catch (err) {
+                    setErrors({ backend: "Erreur de communication avec le serveur." });
+                    console.error(err);
+                }
+            };
+
+            return (
+                <div className="login-container">
+                    <div className="login-box">
+                        <h1 className="logo-title">ConnectHub</h1>
+                        <p className="login-subtitle">Créez votre compte pour rejoindre la communauté</p>
+                        
+                        {/* Alerte si doublon dans la Base de Données */}
+                        {errors.backend && <p className="error-message">{errors.backend}</p>}
+                        
+                        <form onSubmit={handleSignup} className="login-form">
+                            
+                            {/* Groupe Pseudo */}
+                            <div className="input-group">
+                                <input 
+                                    className={errors.pseudo ? "error-input" : ""}
+                                    type="text" 
+                                    placeholder="Pseudo *" 
+                                    value={pseudo} 
+                                    onChange={(e) => { setPseudo(e.target.value); setErrors({...errors, pseudo: null}); }} 
+                                />
+                                {errors.pseudo && <span className="field-error">{errors.pseudo}</span>}
+                            </div>
+
+                            {/* Groupe Email */}
+                            <div className="input-group">
+                                <input 
+                                    className={errors.email ? "error-input" : ""}
+                                    type="text" 
+                                    placeholder="Email universitaire *" 
+                                    value={email} 
+                                    onChange={(e) => { setEmail(e.target.value); setErrors({...errors, email: null}); }} 
+                                />
+                                {errors.email && <span className="field-error">{errors.email}</span>}
+                            </div>
+
+                            {/* Groupe Université (Optionnel, pas d'erreur possible) */}
+                            <div className="input-group">
+                                <input 
+                                    type="text" 
+                                    placeholder="Université (Optionnel)" 
+                                    value={universite} 
+                                    onChange={(e) => setUniversite(e.target.value)} 
+                                />
+                            </div>
+
+                            {/* Groupe Mot de Passe */}
+                            <div className="input-group">
+                                <input 
+                                    className={errors.password ? "error-input" : ""}
+                                    type="password" 
+                                    placeholder="Mot de passe *" 
+                                    value={password} 
+                                    onChange={(e) => { setPassword(e.target.value); setErrors({...errors, password: null}); }} 
+                                />
+                                {errors.password && <span className="field-error">{errors.password}</span>}
+                            </div>
+                            
+                            {/* Choix du rôle pour le jury */}
+                            <select className="role-select" value={role} onChange={(e) => setRole(e.target.value)}>
+                                <option value="lambda">Étudiant Classique *</option>
+                                <option value="admin">Administrateur *</option>
+                            </select>
+
+                            {/* Case d'activation Premium */}
+                            <label className="premium-checkbox-container">
+                                <input type="checkbox" checked={estPremium} onChange={(e) => setEstPremium(e.target.checked)} />
+                                👑 S'abonner à l'offre Premium (9,99€/mois)
+                            </label>
+
+                            {/* Formulaire bancaire dynamique (s'affiche si Premium est coché) */}
+                            {estPremium && (
+                                <div className="payment-box">
+                                    <p style={{fontSize: '13px', margin: 0, color: '#666', fontWeight: 'bold'}}>Paiement sécurisé</p>
+                                    
+                                    {/* Numéro de carte */}
+                                    <div className="input-group">
+                                        <input 
+                                            className={errors.numeroCarte ? "error-input" : ""}
+                                            type="text" 
+                                            placeholder="Numéro de carte *" 
+                                            value={numeroCarte}
+                                            onChange={handleNumeroChange}
+                                        />
+                                        {errors.numeroCarte && <span className="field-error">{errors.numeroCarte}</span>}
+                                    </div>
+                                    
+                                    <div className="payment-row">
+                                        {/* Date d'expiration (MM/AA) */}
+                                        <div style={{flex: 1, display: 'flex', flexDirection: 'column'}}>
+                                            <input 
+                                                className={errors.dateCarte ? "error-input" : ""}
+                                                type="text" 
+                                                placeholder="MM/AA *" 
+                                                value={dateCarte}
+                                                onChange={handleDateChange}
+                                            />
+                                            {errors.dateCarte && <span className="field-error">{errors.dateCarte}</span>}
+                                        </div>
+
+                                        {/* Code CVC (Élargi pour le texte d'erreur) */}
+                                        <div style={{width: '110px', display: 'flex', flexDirection: 'column'}}>
+                                            <input 
+                                                className={errors.cvcCarte ? "error-input" : ""}
+                                                type="text" 
+                                                placeholder="CVC *" 
+                                                value={cvcCarte}
+                                                onChange={handleCvcChange}
+                                                style={{textAlign: 'center'}}
+                                            />
+                                            {errors.cvcCarte && <span className="field-error">{errors.cvcCarte}</span>}
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            <button type="submit" className="login-btn">Finaliser l'inscription</button>
+                        </form>
+
+                        <div className="divider">ou</div>
+
+                        <button 
+                            type="button" 
+                            className="login-btn" 
+                            onClick={() => window.location.href = "connexion.html"}
+                            style={{ backgroundColor: "white", color: "black", border: "2px solid black" }}
+                        >
+                            J'ai déjà un compte
+                        </button>
+                    </div>
                 </div>
             );
         }
 
-        ReactDOM.render(<SignupPage />, document.getElementById('root'));
+        // Montage de l'application dans le root HTML (Norme React 18)
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<SignupPage />);
     </script>
 </body>
 </html>
