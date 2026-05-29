@@ -284,9 +284,17 @@
                                         rows="5"
                                         required
                                     />
+                                    
+                                    <input type="file" id="input-photo" accept="image/*,video/*" style={{ display: 'none' }} />
+                                    <input type="file" id="input-fichier" accept=".pdf,.doc,.docx,.txt" style={{ display: 'none' }} />
+
                                     <div className="modal-actions">
-                                        <button type="button" className="btn-annuler" onClick={() => setIsModalOpen(false)}>Annuler</button>
-                                        <button type="submit" className="btn-valider">Publier</button>
+                                        <button type="button" className="btn-annuler" onClick={() => setIsModalOpen(false)}>
+                                            Annuler
+                                        </button>
+                                        <button type="submit" className="btn-valider">
+                                            Publier
+                                        </button>
                                     </div>
                                 </form>
                             </div>
