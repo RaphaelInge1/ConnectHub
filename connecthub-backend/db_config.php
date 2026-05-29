@@ -2,7 +2,7 @@
 // db_config.php : Fichier de configuration de la base de données
 
 $host = '127.0.0.1';
-$port = '3306'; // Changer en fonction du port utilisé
+$port = '3307'; // Changer en fonction du port utilisé
 $db_name = 'connecthub';
 $username = 'root';
 $password = ''; 
