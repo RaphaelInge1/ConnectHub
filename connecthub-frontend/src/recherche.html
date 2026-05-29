@@ -14,30 +14,36 @@
 
     <script type="text/babel">
         function Recherche() {
-            const [recherche, setRecherche] = React.useState("");
-            const [resultats, setResultats] = React.useState([]);
-            const [enChargement, setEnChargement] = React.useState(true); 
-            
             const id_user = localStorage.getItem("userId");
 
+            // États de l'application
+            const [recherche, setRecherche] = React.useState("");
+            const [ongletActif, setOngletActif] = React.useState("utilisateurs");
+            const [enChargement, setEnChargement] = React.useState(true); 
+            
+            // États des données
+            const [resultatsUsers, setResultatsUsers] = React.useState([]);
+            const [topHashtags, setTopHashtags] = React.useState([]);
+            const [mesAbosUsers, setMesAbosUsers] = React.useState({});
+            const [mesAbosHash, setMesAbosHash] = React.useState([]);
+
+            // Déclenchement de la recherche
             React.useEffect(() => {
                 const texteTape = recherche.trim();
-
                 if (id_user) {
                     setEnChargement(true);
-                    
                     fetch('../../connecthub-backend/recherche_utilisateurs.php', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ 
-                            recherche: texteTape, 
-                            id_user: id_user 
-                        })
+                        body: JSON.stringify({ recherche: texteTape, id_user: id_user })
                     })
                     .then(res => res.json())
                     .then(data => {
                         if (data.success) {
-                            setResultats(data.utilisateurs);
+                            setResultatsUsers(data.utilisateurs);
+                            setTopHashtags(data.hashtags);
+                            setMesAbosUsers(data.mes_abos_users || {});
+                            setMesAbosHash(data.mes_abos_hash || []);
                         }
                         setEnChargement(false);
                     })
@@ -48,80 +54,167 @@
                 }
             }, [recherche]);
 
+            // Fonction centralisée pour gérer l'abonnement
+            const handleAbonnement = async (cible, type) => {
+                const payload = { id_suiveur: id_user };
+                if (type === 'user') payload.id_suivi = cible;
+                if (type === 'hashtag') payload.hashtag = cible;
+
+                try {
+                    const response = await fetch('../../connecthub-backend/gerer_abonnement.php', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    const data = await response.json();
+                    
+                    if (data.success) {
+                        // Mise à jour de l'état local pour fluidité immédiate
+                        if (type === 'user') {
+                            setMesAbosUsers(prev => {
+                                const newAbos = { ...prev };
+                                if (data.action === "desabonne") delete newAbos[cible];
+                                else newAbos[cible] = data.action; // 'abonne' ou 'attente'
+                                return newAbos;
+                            });
+                        } else {
+                            setMesAbosHash(prev => {
+                                if (data.action === "desabonne") return prev.filter(h => h !== cible);
+                                return [...prev, cible];
+                            });
+                        }
+                    }
+                } catch (err) {
+                    console.error("Erreur d'abonnement:", err);
+                }
+            };
+
+            // Bouton dynamique pour les utilisateurs
+            const renderBoutonUser = (id_cible) => {
+                const statut = mesAbosUsers[id_cible];
+                if (statut === 'valide' || statut === 'abonne') {
+                    return <button onClick={() => handleAbonnement(id_cible, 'user')} style={{ padding: '8px 12px', backgroundColor: '#f1f5f9', color: '#475569', border: 'none', borderRadius: '20px', fontWeight: 'bold', fontSize: '12px', cursor: 'pointer' }}>Abonné(e)</button>;
+                } else if (statut === 'attente') {
+                    return <button onClick={() => handleAbonnement(id_cible, 'user')} style={{ padding: '8px 12px', backgroundColor: '#fef3c7', color: '#b45309', border: 'none', borderRadius: '20px', fontWeight: 'bold', fontSize: '12px', cursor: 'pointer' }}>En attente</button>;
+                } else {
+                    return <button onClick={() => handleAbonnement(id_cible, 'user')} style={{ padding: '8px 12px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: '20px', fontWeight: 'bold', fontSize: '12px', cursor: 'pointer' }}>S'abonner</button>;
+                }
+            };
+
+            // Bouton dynamique pour les hashtags
+            const renderBoutonHash = (hashtag) => {
+                const isSubbed = mesAbosHash.includes(hashtag);
+                return (
+                    <button 
+                        onClick={() => handleAbonnement(hashtag, 'hashtag')} 
+                        style={{ padding: '8px 12px', border: 'none', borderRadius: '20px', fontWeight: 'bold', fontSize: '12px', cursor: 'pointer', backgroundColor: isSubbed ? '#f1f5f9' : '#2563eb', color: isSubbed ? '#475569' : 'white' }}
+                    >
+                        {isSubbed ? "Suivi(e)" : "Suivre"}
+                    </button>
+                );
+            };
+
             return (
                 <div className="app-container" style={{ display: 'flex', flexDirection: 'column', height: '100vh', paddingBottom: '60px' }}>
                     
+                    {/* EN-TÊTE : BARRE DE RECHERCHE */}
                     <header style={{ padding: '15px 20px', backgroundColor: 'white', borderBottom: '1px solid #eaeaea', position: 'sticky', top: 0, zIndex: 10 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                            <div style={{ flex: 1, position: 'relative' }}>
-                                <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#888' }}>🔍</span>
-                                <input 
-                                    type="text" 
-                                    placeholder="Rechercher un pseudo ou une école..." 
-                                    value={recherche}
-                                    onChange={(e) => setRecherche(e.target.value)}
-                                    style={{ width: '100%', padding: '12px 15px 12px 35px', borderRadius: '25px', border: '1px solid #ccc', backgroundColor: '#f1f5f9', fontSize: '15px', outline: 'none' }} 
-                                />
-                                {recherche && (
-                                    <button onClick={() => setRecherche("")} style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: '#888', cursor: 'pointer', fontWeight: 'bold' }}>✖</button>
-                                )}
-                            </div>
+                        <div style={{ position: 'relative' }}>
+                            <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#888' }}>🔍</span>
+                            <input 
+                                type="text" 
+                                placeholder={ongletActif === "utilisateurs" ? "Rechercher une personne..." : "Rechercher un tag (sans #)..."}
+                                value={recherche}
+                                onChange={(e) => setRecherche(e.target.value.replace('#', ''))}
+                                style={{ width: '100%', padding: '12px 15px 12px 35px', borderRadius: '25px', border: '1px solid #ccc', backgroundColor: '#f1f5f9', fontSize: '15px', outline: 'none' }} 
+                            />
+                            {recherche && <button onClick={() => setRecherche("")} style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: '#888', cursor: 'pointer', fontWeight: 'bold' }}>✖</button>}
                         </div>
                     </header>
 
+                    {/* ONGLETS */}
+                    <nav className="tabs">
+                        <button className={`tab ${ongletActif === "utilisateurs" ? "active" : ""}`} onClick={() => setOngletActif("utilisateurs")}>
+                            👤 Utilisateurs
+                        </button>
+                        <button className={`tab ${ongletActif === "hashtag" ? "active" : ""}`} onClick={() => setOngletActif("hashtag")}>
+                            🏷️ Hashtags
+                        </button>
+                    </nav>
+
                     <main style={{ flex: 1, overflowY: 'auto', padding: '10px 15px' }}>
-                        
-                        {!enChargement && resultats.length > 0 && (
-                            <p style={{ fontSize: '13px', color: '#64748b', marginBottom: '15px', fontWeight: 'bold' }}>
-                                {recherche === "" ? "Suggestions pour vous" : `Résultats pour "${recherche}"`}
-                            </p>
-                        )}
-
                         {enChargement ? (
-                            <p style={{ textAlign: 'center', color: '#888', marginTop: '20px' }}>Chargement...</p>
-                        ) : resultats.length === 0 ? (
-                            <div style={{ textAlign: 'center', marginTop: '40px', color: '#888' }}>
-                                <p style={{ fontSize: '40px', margin: '0 0 10px 0' }}>👻</p>
-                                <p>{recherche === "" ? "La communauté est encore vide." : "Aucun résultat trouvé."}</p>
-                            </div>
-                        ) : (
-                            resultats.map(user => (
-                                <div key={user.id_user} style={{ display: 'flex', alignItems: 'center', padding: '15px', backgroundColor: 'white', borderRadius: '12px', marginBottom: '10px', boxShadow: '0 1px 3px rgba(0,0,0,0.05)', border: '1px solid #f0f0f0' }}>
-                                    
-                                    {user.profile_picture ? (
-                                        <div style={{ width: '50px', height: '50px', borderRadius: '50%', marginRight: '15px', backgroundImage: `url(${user.profile_picture})`, backgroundSize: 'cover', backgroundPosition: 'center', flexShrink: 0 }}></div>
-                                    ) : (
-                                        <div style={{ width: '50px', height: '50px', backgroundColor: '#2563eb', color: 'white', borderRadius: '50%', display: 'flex', justifyContent: 'center', alignItems: 'center', fontWeight: 'bold', fontSize: '20px', marginRight: '15px', flexShrink: 0 }}>
-                                            {user.pseudo.charAt(0).toUpperCase()}
-                                        </div>
-                                    )}
-                                    
-                                    <div style={{ flex: 1, overflow: 'hidden' }}>
-                                        <h3 style={{ margin: '0 0 3px 0', fontSize: '16px', fontWeight: 'bold' }}>@{user.pseudo}</h3>
-                                        <p style={{ margin: '0 0 3px 0', fontSize: '12px', color: '#64748b' }}>🎓 {user.universite}</p>
-                                        <p style={{ margin: 0, fontSize: '13px', color: '#333', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.bio || "Pas de biographie."}</p>
-                                    </div>
-
-                                    {/* MODIFICATION ICI : On envoie l'utilisateur vers le profil ciblé */}
-                                    <button 
-                                        onClick={() => window.location.href = `profil.html?id=${user.id_user}`}
-                                        style={{ padding: '8px 12px', backgroundColor: '#f1f5f9', color: '#2563eb', border: 'none', borderRadius: '20px', fontWeight: 'bold', fontSize: '12px', cursor: 'pointer', marginLeft: '10px' }}
-                                    >
-                                        Voir
-                                    </button>
-
+                            <p style={{ textAlign: 'center', color: '#888', marginTop: '20px' }}>Recherche en cours...</p>
+                        ) : ongletActif === "utilisateurs" ? (
+                            /* --- VUE UTILISATEURS --- */
+                            resultatsUsers.length === 0 ? (
+                                <div style={{ textAlign: 'center', marginTop: '40px', color: '#888' }}>
+                                    <p style={{ fontSize: '40px', margin: '0 0 10px 0' }}>👻</p>
+                                    <p>Aucun utilisateur trouvé.</p>
                                 </div>
-                            ))
+                            ) : (
+                                resultatsUsers.map(user => (
+                                    <div key={user.id_user} style={{ display: 'flex', alignItems: 'center', padding: '15px', backgroundColor: 'white', borderRadius: '12px', marginBottom: '10px', boxShadow: '0 1px 3px rgba(0,0,0,0.05)', border: '1px solid #f0f0f0' }}>
+                                        <div 
+                                            onClick={() => window.location.href = `profil.html?id=${user.id_user}`}
+                                            style={{ display: 'flex', alignItems: 'center', flex: 1, cursor: 'pointer' }}
+                                        >
+                                            {user.profile_picture ? (
+                                                <div style={{ width: '50px', height: '50px', borderRadius: '50%', marginRight: '15px', backgroundImage: `url(${user.profile_picture})`, backgroundSize: 'cover', backgroundPosition: 'center', flexShrink: 0 }}></div>
+                                            ) : (
+                                                <div style={{ width: '50px', height: '50px', backgroundColor: '#2563eb', color: 'white', borderRadius: '50%', display: 'flex', justifyContent: 'center', alignItems: 'center', fontWeight: 'bold', fontSize: '20px', marginRight: '15px', flexShrink: 0 }}>
+                                                    {user.pseudo.charAt(0).toUpperCase()}
+                                                </div>
+                                            )}
+                                            
+                                            <div style={{ flex: 1, overflow: 'hidden' }}>
+                                                <h3 style={{ margin: '0 0 3px 0', fontSize: '16px', fontWeight: 'bold' }}>
+                                                    @{user.pseudo} {user.est_prive == 1 && <span title="Compte privé" style={{fontSize: '12px'}}>🔒</span>}
+                                                </h3>
+                                                <p style={{ margin: '0 0 3px 0', fontSize: '12px', color: '#64748b' }}>🎓 {user.universite}</p>
+                                            </div>
+                                        </div>
+
+                                        <div style={{ marginLeft: '10px' }}>
+                                            {renderBoutonUser(user.id_user)}
+                                        </div>
+                                    </div>
+                                ))
+                            )
+                        ) : (
+                            /* --- VUE HASHTAGS --- */
+                            recherche.trim() !== "" ? (
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '15px', backgroundColor: 'white', borderRadius: '12px', border: '1px solid #f0f0f0', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+                                    <div>
+                                        <span style={{ fontSize: '20px', fontWeight: '800', color: '#2563eb' }}>#{recherche}</span>
+                                        <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: '#888' }}>S'abonner à ce tag</p>
+                                    </div>
+                                    {renderBoutonHash(recherche)}
+                                </div>
+                            ) : (
+                                topHashtags.length > 0 ? (
+                                    topHashtags.map((h, idx) => (
+                                        <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '15px', backgroundColor: 'white', borderRadius: '12px', marginBottom: '10px', border: '1px solid #f0f0f0', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+                                            <div>
+                                                <span style={{ fontSize: '16px', fontWeight: 'bold' }}>#{h.hashtag}</span>
+                                            </div>
+                                            {renderBoutonHash(h.hashtag)}
+                                        </div>
+                                    ))
+                                ) : (
+                                    <p style={{ textAlign: 'center', color: '#888', marginTop: '20px' }}>Aucun hashtag populaire pour le moment.</p>
+                                )
+                            )
                         )}
                     </main>
 
-                    <nav className="bottom-nav">
-                        <button className="nav-icon" onClick={() => window.location.href = "home.html"}>🏠</button>
-                        <button className="nav-icon active-nav" onClick={() => window.location.href = "recherche.html"}>🔍</button>
-                        <button className="nav-add-btn">➕</button>
-                        <button className="nav-icon" onClick={() => window.location.href = "conversation.html"}>💬</button>
-                        <button className="nav-icon" onClick={() => window.location.href = "profil.html"}>👤</button>
-                    </nav>
+<nav className="bottom-nav">
+    <button className="nav-icon" onClick={() => window.location.href = "home.html"}>🏠</button>
+    <button className="nav-icon active-nav" onClick={() => window.location.href = "recherche.html"}>🔍</button>
+    <button className="nav-add-btn" onClick={() => window.location.href = "nouvelle_publication.html"}>➕</button>
+    <button className="nav-icon" onClick={() => window.location.href = "conversation.html"}>💬</button>
+    <button className="nav-icon" onClick={() => window.location.href = "profil.html"}>👤</button>
+</nav>
 
                 </div>
             );

@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Notifications - ConnectHub</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body style="background-color: #fcfcfc;">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        function Notifications() {
+            const userID = Number(localStorage.getItem("userId") || 0);
+            const [notifications, setNotifications] = React.useState([]);
+            const [chargement, setChargement] = React.useState(true);
+            const [notifsMessages, setNotifsMessages] = React.useState(0);
+
+            // Radar des messages pour la bulle 💬
+            React.useEffect(() => {
+                if (!userID) return;
+                const checkNotifsMsg = async () => {
+                    try {
+                        const response = await fetch('../../connecthub-backend/get_notifs.php', {
+                            method: 'POST', headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ id_user: userID })
+                        });
+                        const data = await response.json();
+                        if (data.success) setNotifsMessages(data.non_lus);
+                    } catch (e) {}
+                };
+                checkNotifsMsg();
+                const interval = setInterval(checkNotifsMsg, 3000);
+                return () => clearInterval(interval);
+            }, [userID]);
+
+            // Chargement de la page de notifications
+            const chargerNotifs = async () => {
+                if (!userID) return;
+                try {
+                    const response = await fetch('../../connecthub-backend/get_toutes_notifications.php', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ id_user: userID })
+                    });
+                    const data = await response.json();
+                    if(data.success) setNotifications(data.notifications);
+                    setChargement(false);
+                } catch(e) { setChargement(false); }
+            };
+
+            React.useEffect(() => { chargerNotifs(); }, [userID]);
+
+            const handleReponseAbo = async (id_suiveur, action) => {
+                try {
+                    const res = await fetch('../../connecthub-backend/gerer_demandes_abo.php', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: action, id_user: userID, id_suiveur: id_suiveur })
+                    });
+                    const data = await res.json();
+                    if(data.success) {
+                        setNotifications(notifications.filter(n => !(n.type === 'demande_abo' && n.id_source === id_suiveur)));
+                    }
+                } catch(e) {}
+            };
+
+            // NOUVEAU : REDIRECTION ET MARQUAGE "LU"
+            const clicNotification = async (notif) => {
+                if (notif.type === 'demande_abo') {
+                    window.location.href = `profil.html?id=${notif.id_source}`;
+                    return;
+                }
+                
+                // C'est un like ou com : On le marque comme lu en BDD pour supprimer la pastille rouge de la cloche
+                try {
+                    await fetch('../../connecthub-backend/marquer_notif_lue.php', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ id_interaction: notif.id_interaction })
+                    });
+                } catch(e) {}
+
+                // On redirige vers la nouvelle page pour voir le post concerné en grand
+                window.location.href = `post.html?id_post=${notif.id_post}`; 
+            };
+
+            return (
+                <div className="app-container" style={{ display: 'flex', flexDirection: 'column', height: '100vh', paddingBottom: '60px' }}>
+                    <header style={{ padding: '15px 20px', backgroundColor: 'white', borderBottom: '1px solid #eaeaea', position: 'sticky', top: 0, zIndex: 10, display: 'flex', alignItems: 'center' }}>
+                        <button onClick={() => window.location.href="home.html"} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer', color: '#2563eb', marginRight: '15px' }}>❮</button>
+                        <h1 style={{ margin: 0, fontSize: '22px', fontWeight: '800' }}>Notifications</h1>
+                    </header>
+
+                    <main style={{ flex: 1, overflowY: 'auto', padding: '15px' }}>
+                        {chargement ? (
+                            <p style={{ textAlign: 'center', color: '#888' }}>Chargement...</p>
+                        ) : notifications.length === 0 ? (
+                            <div style={{ textAlign: 'center', color: '#888', marginTop: '40px' }}>
+                                <span style={{ fontSize: '40px' }}>📭</span>
+                                <p>Aucune notification pour le moment.</p>
+                            </div>
+                        ) : (
+                            notifications.map((notif, index) => {
+                                // Design bleuté si c'est non lu
+                                const isUnread = (notif.type !== 'demande_abo' && notif.lu == 0);
+                                const bgColor = isUnread ? '#eff6ff' : 'white';
+                                const borderColor = isUnread ? '#bfdbfe' : '#f0f0f0';
+
+                                return (
+                                    <div key={index} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '15px', backgroundColor: bgColor, borderRadius: '12px', marginBottom: '10px', boxShadow: '0 1px 3px rgba(0,0,0,0.05)', border: `1px solid ${borderColor}` }}>
+                                        
+                                        <div onClick={() => clicNotification(notif)} style={{ display: 'flex', alignItems: 'center', flex: 1, cursor: 'pointer' }}>
+                                            <div style={{ width: '45px', height: '45px', borderRadius: '50%', backgroundColor: '#2563eb', color: 'white', display: 'flex', justifyContent: 'center', alignItems: 'center', fontWeight: 'bold', marginRight: '15px', flexShrink: 0 }}>
+                                                {notif.pseudo.charAt(0).toUpperCase()}
+                                            </div>
+                                            <div>
+                                                <span style={{ fontWeight: 'bold', fontSize: '15px' }}>@{notif.pseudo}</span>
+                                                <p style={{ margin: '2px 0 0 0', fontSize: '13px', color: '#64748b' }}>
+                                                    {notif.type === 'demande_abo' && "a demandé à vous suivre."}
+                                                    {notif.type === 'like' && "❤️ a aimé votre publication."}
+                                                    {notif.type === 'commentaire' && "💬 a commenté votre publication."}
+                                                </p>
+                                            </div>
+                                        </div>
+                                        
+                                        {notif.type === 'demande_abo' && (
+                                            <div style={{ display: 'flex', gap: '8px' }}>
+                                                <button onClick={() => handleReponseAbo(notif.id_source, 'accepter')} style={{ padding: '8px 12px', backgroundColor: '#10b981', color: 'white', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' }}>✓</button>
+                                                <button onClick={() => handleReponseAbo(notif.id_source, 'refuser')} style={{ padding: '8px 12px', backgroundColor: '#fee2e2', color: '#dc2626', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' }}>✖</button>
+                                            </div>
+                                        )}
+                                        {/* Petite puce bleue pour indiquer le non lu */}
+                                        {isUnread && <div style={{width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#2563eb', marginLeft: '10px'}}></div>}
+                                    </div>
+                                );
+                            })
+                        )}
+                    </main>
+
+                    <nav className="bottom-nav">
+                        <button className="nav-icon" onClick={() => window.location.href = "home.html"}>🏠</button>
+                        <button className="nav-icon" onClick={() => window.location.href = "recherche.html"}>🔍</button>
+                        <button className="nav-add-btn" onClick={() => window.location.href = "nouvelle_publication.html"}>➕</button>
+                        <button className="nav-icon" onClick={() => window.location.href = "conversation.html"} style={{ position: 'relative' }}>
+                            💬
+                            {notifsMessages > 0 && (
+                                <span style={{ position: 'absolute', top: '-4px', right: '-4px', backgroundColor: '#dc2626', color: 'white', fontSize: '10px', fontWeight: 'bold', borderRadius: '50%', width: '16px', height: '16px', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+                                    {notifsMessages}
+                                </span>
+                            )}
+                        </button>
+                        <button className="nav-icon" onClick={() => window.location.href = "profil.html"}>👤</button>
+                    </nav>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<Notifications />);
+    </script>
+</body>
+</html>

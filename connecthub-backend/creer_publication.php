@@ -1,80 +1,66 @@
 <?php
 header("Access-Control-Allow-Origin: *");
-header("Access-Control-Allow-Headers: Content-Type");
 header("Content-Type: application/json; charset=UTF-8");
-
 require_once 'db_config.php';
 
 $contenu = isset($_POST['contenu']) ? htmlspecialchars(strip_tags($_POST['contenu'])) : '';
 $id_user = isset($_POST['id_user']) ? intval($_POST['id_user']) : 0;
 
-$url_fichier = null;
-$type_media = null;
+if (!$id_user) { echo json_encode(["success" => false, "message" => "Utilisateur non identifié."]); exit; }
 
-if (!empty($_FILES['media']) && $_FILES['media']['error'] == UPLOAD_ERR_OK) {
-    $fileTmpPath = $_FILES['media']['tmp_name'];
-    $fileName = $_FILES['media']['name'];
-    $fileType = $_FILES['media']['type'];
+$stmtUser = $pdo->prepare("SELECT role, est_premium FROM Utilisateur WHERE id_user = ?");
+$stmtUser->execute([$id_user]);
+$user = $stmtUser->fetch(PDO::FETCH_ASSOC);
+$estPremium = ($user && (strpos(strtolower($user['role']), 'admin') !== false || $user['est_premium'] == 1));
 
-    // Récupérer l'extension du fichier (ex: png, pdf)
-    $fileNameCmps = explode(".", $fileName);
-    $fileExtension = strtolower(end($fileNameCmps));
+$maxImages = $estPremium ? 15 : 5;
+$maxFichiers = $estPremium ? 5 : 2;
 
-    // Sécuriser le nom du fichier pour éviter les doublons ou caractères spéciaux
-    $newFileName = md5(time() . $fileName) . '.' . $fileExtension;
+$imagesRecues = isset($_FILES['images']) ? count($_FILES['images']['name']) : 0;
+$fichiersRecus = isset($_FILES['fichiers']) ? count($_FILES['fichiers']['name']) : 0;
 
-    // Définir le dossier où stocker physiquement le fichier sur ton ordinateur/serveur
+if ($imagesRecues > $maxImages) { echo json_encode(["success" => false, "message" => "Limite d'images dépassée."]); exit; }
+if ($fichiersRecus > $maxFichiers) { echo json_encode(["success" => false, "message" => "Limite de fichiers dépassée."]); exit; }
+if (empty($contenu) && $imagesRecues == 0 && $fichiersRecus == 0) { echo json_encode(["success" => false, "message" => "Message vide."]); exit; }
+
+try {
+    $pdo->beginTransaction();
+
+    $stmt = $pdo->prepare("INSERT INTO Publication (contenu, date_publication, id_user) VALUES (?, NOW(), ?)");
+    $stmt->execute([$contenu, $id_user]);
+    $id_post = $pdo->lastInsertId();
+
+    // CORRECTION : On remonte d'un dossier (../) pour aller dans C:\wamp64\www\ConnectHub\uploads
     $uploadFileDir = '../uploads/';
-    
-    // Si le dossier "uploads" n'existe pas, PHP le crée automatiquement
-    if (!is_dir($uploadFileDir)) {
-        mkdir($uploadFileDir, 0755, true);
-    }
-    
-    $dest_path = $uploadFileDir . $newFileName;
+    if (!is_dir($uploadFileDir)) mkdir($uploadFileDir, 0755, true);
 
-    // Déplacement du fichier du dossier temporaire vers ton dossier cible
-    if (move_uploaded_file($fileTmpPath, $dest_path)) {
-        // C'est ce chemin texte qu'on va enregistrer dans MySQL
-        $url_fichier = 'uploads/' . $newFileName;
-        
-        // Détection automatique du type de média pour remplir la BDD
-        if (strpos($fileType, 'image') !== false) {
-            $type_media = 'photo';
-        } elseif (strpos($fileType, 'video') !== false) {
-            $type_media = 'video';
-        } else {
-            $type_media = 'fichier';
+    function uploaderMultiples($files, $type_media, $id_post, $pdo, $uploadFileDir) {
+        for ($i = 0; $i < count($files['name']); $i++) {
+            if ($files['error'][$i] == UPLOAD_ERR_OK) {
+                $tmpPath = $files['tmp_name'][$i];
+                $originalName = $files['name'][$i];
+                $ext = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
+                $newName = md5(time() . $originalName . $i) . '.' . $ext;
+                
+                // On sauvegarde le fichier physiquement dans ../uploads/
+                if (move_uploaded_file($tmpPath, $uploadFileDir . $newName)) {
+                    // On garde juste "uploads/nom.jpg" en base de données
+                    $url = 'uploads/' . $newName;
+                    $stmtMedia = $pdo->prepare("INSERT INTO Media_Publication (id_post, url_fichier, nom_fichier, type_media) VALUES (?, ?, ?, ?)");
+                    $stmtMedia->execute([$id_post, $url, $originalName, $type_media]);
+                }
+            }
         }
-    } else {
-        echo json_encode(["success" => false, "message" => "Erreur lors de l'enregistrement physique du fichier."]);
-        exit;
     }
+
+    if ($imagesRecues > 0) uploaderMultiples($_FILES['images'], 'image', $id_post, $pdo, $uploadFileDir);
+    if ($fichiersRecus > 0) uploaderMultiples($_FILES['fichiers'], 'document', $id_post, $pdo, $uploadFileDir);
+
+    $pdo->commit();
+    echo json_encode(["success" => true]);
+
+} catch (Exception $e) {
+    $pdo->rollBack();
+    echo json_encode(["success" => false, "message" => "Erreur : " . $e->getMessage()]);
 }
-
-if (!empty($contenu) || !empty($url_fichier)) {
-    try {
-        $query = "INSERT INTO Publication (contenu, type_media, url_fichier, date_publication, id_user) 
-                  VALUES (:contenu, :type_media, :url_fichier, NOW(), :id_user)";
-        
-        $stmt = $pdo->prepare($query);
-        $result = $stmt->execute([
-            'contenu' => $contenu,
-            'type_media' => $type_media,
-            'url_fichier' => $url_fichier,
-            'id_user' => $id_user
-        ]);
-
-        if ($result) {
-            echo json_encode(["success" => true, "message" => "Publication et média sauvegardés avec succès !"]);
-        } else {
-            echo json_encode(["success" => false, "message" => "Erreur lors de l'enregistrement en BDD."]);
-        }
-    } catch (PDOException $e) {
-        echo json_encode(["success" => false, "message" => "Erreur SQL : " . $e->getMessage()]);
-    }
-} else {
-    echo json_encode(["success" => false, "message" => "Impossible de publier un message vide."]);
-}
-
 ?>

@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nouvelle Publication - ConnectHub</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body style="background-color: #fcfcfc;">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        function NouvellePublication() {
+            const userID = Number(localStorage.getItem("userId") || 0);
+            
+            const [contenuPost, setContenuPost] = React.useState("");
+            const [hashtagsPost, setHashtagsPost] = React.useState("");
+            
+            // États sous forme de tableaux pour le multi-upload
+            const [imagesSelectionnees, setImagesSelectionnees] = React.useState([]);
+            const [fichiersSelectionnes, setFichiersSelectionnes] = React.useState([]);
+            
+            const [errorMessage, setErrorMessage] = React.useState("");
+            const [enCours, setEnCours] = React.useState(false);
+            const [notifs, setNotifs] = React.useState(0);
+
+            if (!userID) {
+                window.location.href = "connexion.html";
+                return null;
+            }
+
+            React.useEffect(() => {
+                const checkNotifs = async () => {
+                    try {
+                        // CHEMIN CORRIGÉ : À LA RACINE DU BACKEND
+                        const response = await fetch('../../connecthub-backend/get_notifs.php', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ id_user: userID })
+                        });
+                        const data = await response.json();
+                        if (data.success) setNotifs(data.non_lus);
+                    } catch (e) {}
+                };
+                checkNotifs();
+                const interval = setInterval(checkNotifs, 3000);
+                return () => clearInterval(interval);
+            }, [userID]);
+
+            // Accumule les images sélectionnées
+            const handleImagesChange = (e) => {
+                if (e.target.files) {
+                    const nouveauxFichiers = Array.from(e.target.files);
+                    setImagesSelectionnees(prev => [...prev, ...nouveauxFichiers]);
+                }
+                e.target.value = null; // Réinitialise l'input pour pouvoir resélectionner
+            };
+
+            // Accumule les fichiers sélectionnés
+            const handleFichiersChange = (e) => {
+                if (e.target.files) {
+                    const nouveauxFichiers = Array.from(e.target.files);
+                    setFichiersSelectionnes(prev => [...prev, ...nouveauxFichiers]);
+                }
+                e.target.value = null; // Réinitialise l'input
+            };
+
+            // Fonctions de suppression individuelle
+            const supprimerImage = (indexASupprimer) => {
+                setImagesSelectionnees(prev => prev.filter((_, index) => index !== indexASupprimer));
+            };
+
+            const supprimerFichier = (indexASupprimer) => {
+                setFichiersSelectionnes(prev => prev.filter((_, index) => index !== indexASupprimer));
+            };
+
+            const handlePublier = async (e) => {
+                e.preventDefault();
+                if (!contenuPost.trim() && imagesSelectionnees.length === 0 && fichiersSelectionnes.length === 0) return;
+
+                setEnCours(true);
+                setErrorMessage("");
+                
+                const formData = new FormData();
+                const contenuFinal = hashtagsPost.trim() ? `${contenuPost}\n\n${hashtagsPost}` : contenuPost;
+                
+                formData.append('contenu', contenuFinal);
+                formData.append('id_user', userID);
+                
+                imagesSelectionnees.forEach((img) => {
+                    formData.append('images[]', img);
+                });
+
+                fichiersSelectionnes.forEach((file) => {
+                    formData.append('fichiers[]', file);
+                });
+
+                try {
+                    // CHEMIN CORRIGÉ : À LA RACINE DU BACKEND
+                    const response = await fetch('../../connecthub-backend/creer_publication.php', { method: 'POST', body: formData });
+                    const data = await response.json();
+                    if (data.success) {
+                        window.location.href = "home.html";
+                    } else {
+                        setErrorMessage(data.message || "Erreur lors de la publication.");
+                        setEnCours(false);
+                    }
+                } catch (error) {
+                    setErrorMessage("Erreur de connexion au serveur.");
+                    setEnCours(false);
+                }
+            };
+
+            return (
+                <div className="app-container" style={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
+                    <header style={{ padding: '15px 20px', backgroundColor: 'white', borderBottom: '1px solid #eaeaea', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <button type="button" onClick={() => window.history.back()} style={{ background: 'none', border: 'none', fontSize: '16px', cursor: 'pointer', color: '#2563eb', fontWeight: 'bold' }}>❮ Annuler</button>
+                        <h1 style={{ margin: 0, fontSize: '18px', fontWeight: 'bold' }}>Créer</h1>
+                        <div style={{ width: '60px' }}></div>
+                    </header>
+
+                    <main style={{ padding: '20px', flex: 1, overflowY: 'auto' }}>
+                        {errorMessage && <div style={{ padding: '10px', backgroundColor: '#fee2e2', color: '#991b1b', borderRadius: '8px', marginBottom: '15px', fontWeight: 'bold', fontSize: '13px' }}>{errorMessage}</div>}
+
+                        <form onSubmit={handlePublier} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
+                            <textarea placeholder="Partagez vos notes, questions, ou actus..." value={contenuPost} onChange={(e) => setContenuPost(e.target.value)} rows="6" required style={{ width: '100%', padding: '15px', borderRadius: '12px', border: '1px solid #ccc', resize: 'none', fontSize: '16px' }} />
+                            <input type="text" placeholder="Hashtags optionnels (ex: #L1 #Maths)" value={hashtagsPost} onChange={(e) => setHashtagsPost(e.target.value)} style={{ width: '100%', padding: '15px', borderRadius: '12px', border: '1px solid #ccc', fontSize: '15px' }} />
+                            
+                            <input type="file" id="input-photo" accept="image/*,video/*" multiple style={{ display: 'none' }} onChange={handleImagesChange}/>
+                            <input type="file" id="input-fichier" accept=".pdf,.doc,.docx,.txt" multiple style={{ display: 'none' }} onChange={handleFichiersChange}/>
+
+                            {/* AFFICHAGE DES IMAGES AVEC BOUTON SUPPRIMER */}
+                            {imagesSelectionnees.length > 0 && (
+                                <div style={{ padding: '10px', backgroundColor: '#eff6ff', color: '#1e40af', borderRadius: '8px', fontSize: '13px', border: '1px solid #bfdbfe' }}>
+                                    🖼️ <strong>{imagesSelectionnees.length} image(s) sélectionnée(s) :</strong>
+                                    <ul style={{ margin: '5px 0 0 15px', padding: 0 }}>
+                                        {imagesSelectionnees.map((img, idx) => (
+                                            <li key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{img.name}</span>
+                                                <button type="button" onClick={() => supprimerImage(idx)} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontWeight: 'bold', fontSize: '16px' }}>✖</button>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            )}
+
+                            {/* AFFICHAGE DES FICHIERS AVEC BOUTON SUPPRIMER */}
+                            {fichiersSelectionnes.length > 0 && (
+                                <div style={{ padding: '10px', backgroundColor: '#ecfdf5', color: '#065f46', borderRadius: '8px', fontSize: '13px', border: '1px solid #a7f3d0' }}>
+                                    📎 <strong>{fichiersSelectionnes.length} fichier(s) joint(s) :</strong>
+                                    <ul style={{ margin: '5px 0 0 15px', padding: 0 }}>
+                                        {fichiersSelectionnes.map((file, idx) => (
+                                            <li key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{file.name}</span>
+                                                <button type="button" onClick={() => supprimerFichier(idx)} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontWeight: 'bold', fontSize: '16px' }}>✖</button>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            )}
+
+                            <div style={{ display: 'flex', gap: '10px' }}>
+                                <button type="button" onClick={() => document.getElementById('input-photo').click()} style={{ flex: 1, padding: '12px', backgroundColor: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' }}>📷 Photos (Multi)</button>
+                                <button type="button" onClick={() => document.getElementById('input-fichier').click()} style={{ flex: 1, padding: '12px', backgroundColor: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' }}>📄 Documents (Multi)</button>
+                            </div>
+
+                            <p style={{ margin: 0, fontSize: '11px', color: '#64748b', textAlign: 'center', lineHeight: '1.4' }}>
+                                Classique : 5 images & 2 fichiers max.<br />
+                                👑 Premium : 15 images & 5 fichiers max.
+                            </p>
+
+                            <button type="submit" disabled={enCours} style={{ marginTop: '10px', width: '100%', padding: '15px', backgroundColor: enCours ? '#93c5fd' : '#2563eb', color: 'white', border: 'none', borderRadius: '12px', fontWeight: 'bold', fontSize: '16px', cursor: enCours ? 'not-allowed' : 'pointer' }}>
+                                {enCours ? 'Publication en cours...' : 'Publier'}
+                            </button>
+                        </form>
+                    </main>
+
+                    <nav className="bottom-nav">
+                        <button type="button" className="nav-icon" onClick={() => window.location.href = "home.html"}>🏠</button>
+                        <button type="button" className="nav-icon" onClick={() => window.location.href = "recherche.html"}>🔍</button>
+                        <button type="button" className="nav-add-btn" onClick={() => window.location.href = "nouvelle_publication.html"}>➕</button>
+                        <button type="button" className="nav-icon" onClick={() => window.location.href = "conversation.html"} style={{ position: 'relative' }}>
+                            💬
+                            {notifs > 0 && (
+                                <span style={{ position: 'absolute', top: '-4px', right: '-4px', backgroundColor: '#dc2626', color: 'white', fontSize: '10px', fontWeight: 'bold', borderRadius: '50%', width: '16px', height: '16px', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+                                    {notifs}
+                                </span>
+                            )}
+                        </button>
+                        <button type="button" className="nav-icon" onClick={() => window.location.href = "profil.html"}>👤</button>
+                    </nav>
+                </div>
+            );
+        }
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<NouvellePublication />);
+    </script>
+</body>
+</html>

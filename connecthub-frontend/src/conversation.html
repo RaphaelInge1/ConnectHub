@@ -212,15 +212,23 @@
 
             // LE COMPOSANT DE NAVIGATION CORRIGÉ (Lien profil.html et active-nav uniquement sur message)
             const composantNavigationBas = (
-                <nav className="bottom-nav">
-                    <button className="nav-icon" onClick={() => window.location.href = "home.html"}>🏠</button>
-                    <button className="nav-icon">🔍</button>
-                    <button className="nav-add-btn">➕</button>
-                    <button className="nav-icon active-nav" onClick={() => window.location.href = "conversation.html"} style={{ position: 'relative' }}>
-                        💬{notifsGlobales > 0 && <span style={{ position: 'absolute', top: '-4px', right: '-4px', backgroundColor: '#dc2626', color: 'white', fontSize: '9px', fontWeight: 'bold', borderRadius: '50%', width: '15px', height: '15px', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>{notifsGlobales}</span>}
-                    </button>
-                    <button className="nav-icon" onClick={() => window.location.href = "profil.html"}>👤</button>
-                </nav>
+<nav className="bottom-nav">
+    <button className="nav-icon" onClick={() => window.location.href = "home.html"}>🏠</button>
+    <button className="nav-icon" onClick={() => window.location.href = "recherche.html"}>🔍</button>
+    <button className="nav-add-btn" onClick={() => window.location.href = "nouvelle_publication.html"}>➕</button>
+    
+    {/* Ici, on met le cercle 'active-nav' sur les messages */}
+    <button className="nav-icon active-nav" onClick={() => window.location.href = "conversation.html"} style={{ position: 'relative' }}>
+        💬
+        {notifsGlobales > 0 && (
+            <span style={{ position: 'absolute', top: '-4px', right: '-4px', backgroundColor: '#dc2626', color: 'white', fontSize: '10px', fontWeight: 'bold', borderRadius: '50%', width: '16px', height: '16px', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+                {notifsGlobales}
+            </span>
+        )}
+    </button>
+    
+    <button className="nav-icon" onClick={() => window.location.href = "profil.html"}>👤</button>
+</nav>
             );
 
             if (chatActif === null) {

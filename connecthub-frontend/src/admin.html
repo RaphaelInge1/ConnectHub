@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Administration - ConnectHub</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body style="background-color: #fcfcfc;">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        function AdminPanel() {
+            const role = localStorage.getItem("userRole");
+            if (role !== "admin") { window.location.href = "home.html"; return null; }
+
+            // Trois onglets : signalements, certifications, et la liste des certifies
+            const [ongletActif, setOngletActif] = React.useState("signalements");
+            
+            const [signalements, setSignalements] = React.useState([]);
+            const [demandesCertif, setDemandesCertif] = React.useState([]);
+            const [certifies, setCertifies] = React.useState([]); // NOUVEAU
+
+            const chargerDonnees = async () => {
+                if (ongletActif === "signalements") {
+                    try {
+                        const res = await fetch('../../connecthub-backend/get_signalements.php');
+                        const data = await res.json();
+                        if(data.success) setSignalements(data.signalements);
+                    } catch(e) {}
+                } else if (ongletActif === "certifications") {
+                    try {
+                        const res = await fetch('../../connecthub-backend/get_demandes_certif.php');
+                        const data = await res.json();
+                        if(data.success) setDemandesCertif(data.demandes);
+                    } catch(e) {}
+                } else if (ongletActif === "certifies") {
+                    try {
+                        const res = await fetch('../../connecthub-backend/get_certifies.php');
+                        const data = await res.json();
+                        if(data.success) setCertifies(data.certifies);
+                    } catch(e) {}
+                }
+            };
+
+            React.useEffect(() => { chargerDonnees(); }, [ongletActif]);
+
+            // NOUVEAU : Action de blocage temporel qui protège le pseudo et le mail
+            const handleActionSignalement = async (sig, action) => {
+                let payload = { action: action, id_signalement: sig.id_signalement, id_post: sig.id_post, id_auteur: sig.id_auteur };
+
+                if (action === 'bannir_user') {
+                    const jours = prompt("Durée du bannissement en jours (ex: 7 pour une semaine, 30 pour un mois, 3650 pour permanent) :");
+                    if (!jours) return;
+                    const nombreJours = parseInt(jours);
+                    if (isNaN(nombreJours) || nombreJours <= 0) { alert("Durée invalide."); return; }
+                    payload.duree = nombreJours;
+                } else {
+                    if (!window.confirm("Valider cette action ?")) return;
+                }
+
+                try {
+                    const res = await fetch('../../connecthub-backend/traiter_signalement.php', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if ((await res.json()).success) {
+                        alert(action === 'bannir_user' ? "Utilisateur banni ! Son pseudo et son email restent verrouillés." : "Action effectuée.");
+                        chargerDonnees();
+                    }
+                } catch(e) {}
+            };
+
+            const handleActionCertif = async (demande, action) => {
+                if (!window.confirm(`Voulez-vous ${action} cette demande de badge ${demande.type_certif} ?`)) return;
+                try {
+                    const res = await fetch('../../connecthub-backend/traiter_certif.php', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: action, id_demande: demande.id_demande, id_user: demande.id_user, type_certif: demande.type_certif })
+                    });
+                    if ((await res.json()).success) chargerDonnees();
+                } catch(e) {}
+            };
+
+            // NOUVEAU : Modification des droits des personnes déjà certifiées
+            const handleModifierCertifMembre = async (id_user, nouveau_grade) => {
+                const msg = nouveau_grade === null ? "Retirer complètement la certification de ce membre ?" : "Rétrograder ce membre au rang de Passionné ?";
+                if (!window.confirm(msg)) return;
+                try {
+                    const res = await fetch('../../connecthub-backend/modifier_certif_membre.php', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ id_user, nouveau_grade })
+                    });
+                    if ((await res.json()).success) chargerDonnees();
+                } catch(e) {}
+            };
+
+            return (
+                <div className="app-container" style={{ display: 'flex', flexDirection: 'column', height: '100vh', paddingBottom: '60px' }}>
+                    <header style={{ padding: '15px 20px', backgroundColor: '#dc2626', color: 'white', position: 'sticky', top: 0, zIndex: 10, display: 'flex', alignItems: 'center' }}>
+                        <button onClick={() => window.location.href="home.html"} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer', color: 'white', marginRight: '15px' }}>❮</button>
+                        <h1 style={{ margin: 0, fontSize: '20px', fontWeight: '800' }}>🛡️ Panel Modération & Certifs</h1>
+                    </header>
+
+                    <nav className="tabs" style={{ backgroundColor: 'white', borderBottom: '1px solid #eee' }}>
+                        <button className={`tab ${ongletActif === "signalements" ? "active" : ""}`} onClick={() => setOngletActif("signalements")}>🚨 Signalements</button>
+                        <button className={`tab ${ongletActif === "certifications" ? "active" : ""}`} onClick={() => setOngletActif("certifications")}>📥 Demandes</button>
+                        <button className={`tab ${ongletActif === "certifies" ? "active" : ""}`} onClick={() => setOngletActif("certifies")}>🌟 Certifiés</button>
+                    </nav>
+
+                    <main style={{ flex: 1, overflowY: 'auto', padding: '15px' }}>
+                        
+                        {ongletActif === "signalements" && (
+                            signalements.length === 0 ? <p style={{ textAlign: 'center', color: '#888', marginTop: '40px' }}>Aucun signalement en attente. Bon travail !</p> : (
+                                signalements.map(sig => (
+                                    <div key={sig.id_signalement} style={{ padding: '15px', backgroundColor: 'white', borderRadius: '12px', marginBottom: '15px', border: '2px solid #fee2e2' }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
+                                            <span style={{ color: '#dc2626', fontWeight: 'bold' }}>Motif : {sig.motif}</span>
+                                            <span style={{ fontSize: '12px', color: '#888' }}>Par @{sig.signaleur_pseudo}</span>
+                                        </div>
+                                        <div style={{ backgroundColor: '#f1f5f9', padding: '10px', borderRadius: '8px', marginBottom: '15px' }}>
+                                            <p style={{ margin: '0 0 5px 0', fontWeight: 'bold' }}>Auteur : @{sig.auteur_pseudo}</p>
+                                            <p style={{ margin: 0, fontSize: '14px', whiteSpace: 'pre-wrap' }}>"{sig.contenu}"</p>
+                                        </div>
+                                        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                                            <button onClick={() => handleActionSignalement(sig, 'ignorer')} style={{ flex: 1, padding: '10px', backgroundColor: '#e2e8f0', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' }}>Ignorer</button>
+                                            <button onClick={() => handleActionSignalement(sig, 'supprimer_post')} style={{ flex: 1, padding: '10px', backgroundColor: '#f59e0b', color: 'white', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' }}>Supprimer Post</button>
+                                            <button onClick={() => handleActionSignalement(sig, 'bannir_user')} style={{ flex: 1, padding: '10px', backgroundColor: '#dc2626', color: 'white', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' }}>Bloquer l'Auteur</button>
+                                        </div>
+                                    </div>
+                                ))
+                            )
+                        )}
+
+                        {ongletActif === "certifications" && (
+                            demandesCertif.length === 0 ? <p style={{ textAlign: 'center', color: '#888', marginTop: '40px' }}>Aucune demande de certification.</p> : (
+                                demandesCertif.map(demande => (
+                                    <div key={demande.id_demande} style={{ padding: '15px', backgroundColor: 'white', borderRadius: '12px', marginBottom: '15px', border: '2px solid #bfdbfe' }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
+                                            <span style={{ fontWeight: 'bold', fontSize: '16px' }}>@{demande.pseudo}</span>
+                                            <span style={{ fontWeight: 'bold', color: '#2563eb' }}>{demande.type_certif === 'expert' ? '🎓 Expert' : '🌟 Passionné'}</span>
+                                        </div>
+                                        <div style={{ backgroundColor: '#f1f5f9', padding: '10px', borderRadius: '8px', marginBottom: '15px' }}>
+                                            <p style={{ margin: 0, fontSize: '14px', whiteSpace: 'pre-wrap' }}>{demande.message || "Aucun message."}</p>
+                                        </div>
+                                        {demande.document_url && (
+                                            <a href={`/ConnectHub/${demande.document_url}`} target="_blank" rel="noreferrer" style={{ display: 'block', marginBottom: '15px', color: '#2563eb', fontWeight: 'bold', textDecoration: 'none', fontSize: '14px' }}>📄 Voir le justificatif</a>
+                                        )}
+                                        <div style={{ display: 'flex', gap: '10px' }}>
+                                            <button onClick={() => handleActionCertif(demande, 'refuser')} style={{ flex: 1, padding: '10px', backgroundColor: '#fee2e2', color: '#dc2626', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' }}>Refuser</button>
+                                            <button onClick={() => handleActionCertif(demande, 'accepter')} style={{ flex: 1, padding: '10px', backgroundColor: '#10b981', color: 'white', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' }}>Accorder</button>
+                                        </div>
+                                    </div>
+                                ))
+                            )
+                        )}
+
+                        {/* --- NOUVELLE VUE : LISTE DES MEMBRES ACTUELLEMENT CERTIFIÉS --- */}
+                        {ongletActif === "certifies" && (
+                            certifies.length === 0 ? <p style={{ textAlign: 'center', color: '#888', marginTop: '40px' }}>Aucun membre certifié pour le moment.</p> : (
+                                certifies.map(c => (
+                                    <div key={c.id_user} style={{ padding: '15px', backgroundColor: 'white', borderRadius: '12px', marginBottom: '15px', border: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                        <div>
+                                            <strong style={{ fontSize: '16px' }}>@{c.pseudo}</strong>
+                                            <span style={{ fontSize: '12px', color: '#64748b', display: 'block', marginTop: '2px' }}>{c.email}</span>
+                                            <span style={{ display: 'inline-block', marginTop: '8px', padding: '3px 8px', backgroundColor: '#eff6ff', color: '#1e40af', borderRadius: '6px', fontSize: '12px', fontWeight: 'bold' }}>
+                                                {c.grade_certification === 'expert' ? '🎓 Expert' : '🌟 Passionné'}
+                                            </span>
+                                        </div>
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                                            {c.grade_certification === 'expert' && (
+                                                <button onClick={() => handleModifierCertifMembre(c.id_user, 'passionne')} style={{ padding: '6px 10px', backgroundColor: '#f59e0b', color: 'white', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}>Rétrograder</button>
+                                            )}
+                                            <button onClick={() => handleModifierCertifMembre(c.id_user, null)} style={{ padding: '6px 10px', backgroundColor: '#dc2626', color: 'white', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}>Révoquer</button>
+                                        </div>
+                                    </div>
+                                ))
+                            )
+                        )}
+                    </main>
+                </div>
+            );
+        }
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<AdminPanel />);
+    </script>
+</body>
+</html>
