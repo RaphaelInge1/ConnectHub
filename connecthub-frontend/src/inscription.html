@@ -94,7 +94,7 @@
                 
                 try {
                     // Connexion au fichier PHP via chemin absolu
-                    const response = await fetch('/ConnectHub/connecthub-backend/inscription.php', {
+                    const response = await fetch('../../connecthub-backend/inscription.php', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ 
