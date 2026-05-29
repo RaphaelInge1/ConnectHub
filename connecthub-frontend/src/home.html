@@ -205,7 +205,19 @@
                                         rows="5"
                                         required
                                     />
+                                    
+                                    <input type="file" id="input-photo" accept="image/*,video/*" style={{ display: 'none' }} />
+                                    <input type="file" id="input-fichier" accept=".pdf,.doc,.docx,.txt" style={{ display: 'none' }} />
+
                                     <div className="modal-actions">
+                                        <button type="button" className="btn-photo"
+                                            onClick={() => document.getElementById('input-photo').click()}>
+                                            <span className="skewed-content">📷 Photo</span>
+                                        </button>
+                                        <button type="button" className="btn-fichier"
+                                            onClick={() => document.getElementById('input-fichier').click()}>
+                                            <span className="skewed-content">📄 Fichier</span>
+                                        </button>
                                         <button type="button" className="btn-annuler" onClick={() => setIsModalOpen(false)}>
                                             Annuler
                                         </button>

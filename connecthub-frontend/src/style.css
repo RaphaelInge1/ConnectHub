@@ -492,3 +492,29 @@ body {
     justify-content: center;
     align-items: center;
 }
+
+.btn-photo {
+    background-color: blue;
+    background-image: linear-gradient(to bottom right, blue, rgb(255, 0, 144));
+    transform: skew(20deg);
+    display:inline-block;
+    transform: skew(-20deg);
+    border: none;
+    padding: 10px 20px;
+    border-radius: 20px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.btn-fichier {
+    background-color: red;
+    background-image: linear-gradient(to bottom right, red, yellow);
+    transform: skew(20deg);
+    display:inline-block;
+    transform: skew(-20deg);
+    border: none;
+    padding: 10px 20px;
+    border-radius: 20px;
+    cursor: pointer;
+    font-weight: bold;
+}
