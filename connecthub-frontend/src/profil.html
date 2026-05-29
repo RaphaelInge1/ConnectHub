@@ -34,7 +34,8 @@
     </div>
 
     <div class="reglages-btn">
-        <img src="boutonreglage.png">
+        <img src="boutonreglage.png" alt="boutonreglage.png">
+        <p>⚙️</p>
     </div>
 
 
@@ -53,10 +54,10 @@
 
     <script>
 
-        // ID utilisateur (àchanger de maniere dynamique)
-        const userId = 1;
+        const userId =
+            localStorage.getItem("userId");
 
-        fetch('getuserinfosandposts.php?id=${userId}')
+        fetch(`getuserinfosandposts.php?id_user=${userId}`)
             .then(response => response.json())
             .then(data => {
 
@@ -99,7 +100,10 @@
 
     </script>
 
-    <!-- à faire: changer l'innerhtml du post (et changer le post fictif de la page d'accueil) + avoir un id utilisateur de maniere dynamique via le formulaire de connexion ? + rajouter dans la database: photo de profil, likes publication et biographie-->
+    <!-- à faire: changer l'innerhtml du post (et changer le post fictif de la page d'accueil) + 
+     avoir un id utilisateur de maniere dynamique via le formulaire de connexion ? 
+     + rajouter dans la database: 
+     photo de profil, likes publication et biographie-->
 </body>
 
 </html>
