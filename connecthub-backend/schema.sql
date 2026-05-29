@@ -251,6 +251,15 @@ CREATE TABLE IF NOT EXISTS `utilisateur` (
   UNIQUE KEY `email` (`email`)
 ) ENGINE=MyISAM AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE Enregistrement (
+    id_enregistrement INT AUTO_INCREMENT PRIMARY KEY,
+    id_user INT NOT NULL,
+    id_post INT NOT NULL,
+    date_enregistrement TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (id_user) REFERENCES Utilisateur(id_user) ON DELETE CASCADE,
+    FOREIGN KEY (id_post) REFERENCES Publication(id_post) ON DELETE CASCADE,
+    UNIQUE KEY unique_enregistrement (id_user, id_post) -- Empêche d'enregistrer deux fois le même post
+);
 --
 -- Déchargement des données de la table `utilisateur`
 --
