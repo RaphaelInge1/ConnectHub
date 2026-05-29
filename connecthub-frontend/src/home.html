@@ -22,6 +22,26 @@
             // On récupère le rôle dans la mémoire (par défaut, on met 'etudiant' si on y va direct)
             const role = localStorage.getItem("userRole") || "etudiant";
 
+            // SYSTÈME DE DÉFILEMENT 
+const [isHeaderVisible, setIsHeaderVisible] = React.useState(true);
+const [lastScrollY, setLastScrollY] = React.useState(0);
+
+React.useEffect(() => {
+    const handleScroll = () => {
+        const currentScrollY = window.scrollY;
+        // Si on descend et qu'on a passé les 50 premiers pixels, on cache
+        if (currentScrollY > lastScrollY && currentScrollY > 50) {
+            setIsHeaderVisible(false);
+        } else {
+            // Si on remonte, on affiche
+            setIsHeaderVisible(true);
+        }
+        setLastScrollY(currentScrollY);
+    };
+
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
+}, [lastScrollY]);
             // Fonction pour se déconnecter
             const handleLogout = () => {
                 localStorage.removeItem("userRole"); // On vide la mémoire
@@ -33,27 +53,47 @@ const pseudo = localStorage.getItem("userPseudo") || "Utilisateur";
                 <div className="app-container">
                     
                     {/* En-tête avec Logo et bouton Quitter */}
-                    <header className="top-header">
-                        <div className="brand-bar">
-                            <h2 className="brand-name">ConnectHub</h2>
-                            <button onClick={handleLogout} className="logout-text">Quitter</button>
-                        </div>
-<div className="header-bar">
-    <div className="icon-cloche">
-        🔔
+{/* L'en-tête qui bouge avec le scroll */}
+<header style={{ 
+    padding: '15px 20px', 
+    backgroundColor: 'rgba(255, 255, 255, 0.95)', // Légèrement transparent
+    borderBottom: '1px solid #eaeaea', 
+    position: 'fixed', // On le fixe par rapport à l'écran
+    top: 0, left: 0, right: 0, 
+    zIndex: 100,
+    transition: 'transform 0.3s ease-in-out',
+    // La ligne magique : si ce n'est pas visible, on le décale de 100% vers le haut !
+    transform: isHeaderVisible ? 'translateY(0)' : 'translateY(-100%)' 
+}}>
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        
+        {/* Côté Gauche : Textes */}
+        <div>
+            <h1 style={{ margin: '0 0 8px 0', fontSize: '22px', color: '#2563eb', fontWeight: '800' }}>ConnectHub</h1>
+            <p style={{ margin: '0 0 4px 0', color: '#666', fontSize: '13px' }}>
+                Bonjour, <strong>{pseudo}</strong> 👋
+            </p>
+            <h2 style={{ margin: 0, fontSize: '17px', fontWeight: '700' }}>
+                Votre fil d'actualité
+            </h2>
+        </div>
+
+        {/* Côté Droit : Cloche en haut, Quitter en bas */}
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '5px' }}>
+            <span style={{ fontSize: '28px', cursor: 'pointer', lineHeight: '1' }}>🔔</span>
+            <button 
+                onClick={handleLogout} 
+                style={{ backgroundColor: 'transparent', color: '#dc2626', border: '1px solid #dc2626', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
+            >
+                Quitter
+            </button>
+        </div>
+
     </div>
+</header>
 
-    {/* Le petit message de bienvenue discret */}
-    <div className="user-welcome" style={{ fontSize: '14px', color: '#555' }}>
-        Bonjour, <strong>{pseudo}</strong>
-    </div>
-
-    <h2 className="feed-title">
-        Votre fil d'actualité
-    </h2>
-</div>
-                    </header>
-
+{/* Un espace invisible pour éviter que le premier post ne soit caché sous l'en-tête fixe */}
+<div style={{ height: '110px' }}></div>
                     {/* LA MAGIE DU CAMÉLÉON : Ceci ne s'affiche QUE si on est admin */}
                     {role === "admin" && (
                         <div className="admin-banner">
@@ -95,7 +135,7 @@ const pseudo = localStorage.getItem("userPseudo") || "Utilisateur";
                         <button className="nav-icon" onClick={() => window.location.href = "home.html"}>🏠</button>
                         <button className="nav-icon">🔍</button>
                         <button className="nav-add-btn">➕</button>
-                        <button className="nav-icon">💬</button>
+                        <button className="nav-icon" onClick={() => window.location.href = "conversation.html"}>💬</button>
                         <button className="nav-icon" onClick={() => window.location.href = "parametre.html"}>👤</button>
                         </nav>
                 </div>

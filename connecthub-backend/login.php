@@ -8,15 +8,16 @@ require_once 'db_config.php';
 
 $data = json_decode(file_get_contents("php://input"));
 
-if(isset($data->email) && isset($data->password)) {
+// On change $data->email par $data->identifiant
+if(isset($data->identifiant) && isset($data->password)) {
     
-    $query = "SELECT * FROM Utilisateur WHERE email = :email";
+    // On cherche soit dans la colonne email, soit dans la colonne pseudo !
+    $query = "SELECT * FROM Utilisateur WHERE email = :identifiant OR pseudo = :identifiant";
     $stmt = $pdo->prepare($query);
-    $stmt->execute(['email' => $data->email]);
+    $stmt->execute(['identifiant' => $data->identifiant]);
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if($user && $user['mot_de_passe'] === $data->password) {
-        // NOUVEAU : On renvoie l'ID et le pseudo à React !
         echo json_encode([
             "success" => true, 
             "role" => $user['role'],
@@ -24,9 +25,8 @@ if(isset($data->email) && isset($data->password)) {
             "pseudo" => $user['pseudo']
         ]);
     } else {
-        echo json_encode(["success" => false, "message" => "Email ou mot de passe incorrect."]);
+        echo json_encode(["success" => false, "message" => "Identifiant ou mot de passe incorrect."]);
     }
 } else {
     echo json_encode(["success" => false, "message" => "Données manquantes."]);
 }
-?>

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Messages - ConnectHub</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        function Conversation() {
+            const [nouveauMessage, setNouveauMessage] = React.useState("");
+            const pseudoUtilisateur = localStorage.getItem("userPseudo") || "Moi";
+
+            // V1 : Fausses données pour le design (Mockup)
+            const [messages, setMessages] = React.useState([
+                { id: 1, expediteur: "Raphaël", texte: "Salut ! Tu as compris le cours de dev de ce matin ?", isMe: false },
+                { id: 2, expediteur: "Moi", texte: "Oui, c'était super clair ! Je peux t'envoyer mes notes si tu veux.", isMe: true },
+                { id: 3, expediteur: "Raphaël", texte: "Oh oui je veux bien, ça me sauverait la vie ! 🙏", isMe: false }
+            ]);
+
+            const handleEnvoyer = (e) => {
+                e.preventDefault();
+                if (!nouveauMessage.trim()) return; // On empêche d'envoyer du vide
+
+                // On crée la nouvelle bulle de message
+                const nouveau = {
+                    id: Date.now(),
+                    expediteur: pseudoUtilisateur,
+                    texte: nouveauMessage,
+                    isMe: true
+                };
+                
+                // On l'ajoute à la liste existante
+                setMessages([...messages, nouveau]);
+                setNouveauMessage(""); // On vide la case
+            };
+
+            return (
+                /* On bloque la hauteur à 100vh pour que seule la zone des messages défile */
+                <div className="app-container" style={{ display: 'flex', flexDirection: 'column', height: '100vh', backgroundColor: '#fcfcfc' }}>
+                    
+                    {/* EN-TÊTE FIXE */}
+                    <header className="top-header parametres-header" style={{ position: 'sticky', top: 0, zIndex: 10, borderBottom: '1px solid #eee' }}>
+                        <button className="header-icon" onClick={() => window.location.href = "home.html"}>❮</button>
+                        
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                            <div className="avatar" style={{ width: '35px', height: '35px', margin: 0 }}></div>
+                            <h1 className="page-title" style={{ fontSize: '18px' }}>Raphaël</h1>
+                        </div>
+                        
+                        <div className="header-icon" style={{ fontSize: '20px' }}>📞</div>
+                    </header>
+
+                    {/* ZONE DES MESSAGES (Défilable) */}
+                    <main style={{ flex: 1, overflowY: 'auto', padding: '15px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                        
+                        <p style={{ textAlign: 'center', fontSize: '12px', color: '#999', margin: '10px 0' }}>Aujourd'hui à 10:42</p>
+
+                        {messages.map((msg) => (
+                            <div key={msg.id} style={{ 
+                                alignSelf: msg.isMe ? 'flex-end' : 'flex-start',
+                                backgroundColor: msg.isMe ? '#2563eb' : '#e5e7eb',
+                                color: msg.isMe ? 'white' : 'black',
+                                padding: '12px 16px',
+                                // La bordure s'arrondit différemment si c'est moi ou l'autre
+                                borderRadius: msg.isMe ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
+                                maxWidth: '75%',
+                                boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
+                            }}>
+                                <p style={{ margin: 0, fontSize: '15px', lineHeight: '1.4' }}>{msg.texte}</p>
+                            </div>
+                        ))}
+                    </main>
+
+                    {/* ZONE DE SAISIE (Fixée en bas) */}
+                    <div style={{ padding: '10px 15px', backgroundColor: 'white', borderTop: '1px solid #ddd', paddingBottom: '20px' }}>
+                        <form onSubmit={handleEnvoyer} style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+                            <button type="button" style={{ background: 'none', border: 'none', fontSize: '24px', color: '#666' }}>+</button>
+                            
+                            <input 
+                                type="text" 
+                                placeholder="Message..." 
+                                value={nouveauMessage}
+                                onChange={(e) => setNouveauMessage(e.target.value)}
+                                style={{ flex: 1, padding: '12px 20px', borderRadius: '25px', border: '1px solid #ccc', outline: 'none', fontSize: '15px' }}
+                            />
+                            
+                            {/* Le bouton envoyer n'apparaît que si on a commencé à taper ! */}
+                            {nouveauMessage.trim() && (
+                                <button type="submit" style={{ backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: '50%', width: '40px', height: '40px', display: 'flex', justifyContent: 'center', alignItems: 'center', cursor: 'pointer', fontSize: '18px' }}>
+                                    ➤
+                                </button>
+                            )}
+                        </form>
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<Conversation />);
+    </script>
+</body>
+</html>

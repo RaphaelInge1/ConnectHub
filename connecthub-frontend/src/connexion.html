@@ -14,86 +14,81 @@
 
     <script type="text/babel">
         function LoginPage() {
-            const [email, setEmail] = React.useState("");
+            const [identifiant, setIdentifiant] = React.useState("");
             const [password, setPassword] = React.useState("");
             const [error, setError] = React.useState("");
 
             const handleLogin = async (e) => {
-    e.preventDefault();
-    
-    try {
-        // On tape à la porte du fichier PHP
-        const reponse = await fetch('/ConnectHub/connecthub-backend/login.php', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({ email: email, password: password }) // On envoie nos identifiants
-        });
-
-        // On lit la réponse du PHP
-        const data = await reponse.json();
-
-        if (data.success === true) {
-            // Le PHP a dit OK : on sauvegarde toutes les infos de l'utilisateur !
-            localStorage.setItem("userRole", data.role);
-            localStorage.setItem("userId", data.id_user);
-            localStorage.setItem("userPseudo", data.pseudo);
-            
-            // Et on l'envoie sur le fil d'actualité
-            window.location.href = "home.html";
-        } else {
-            // Le PHP a dit NON : on affiche son message d'erreur
-            setError(data.message);
-        }
-    } catch (err) {
-        setError("Erreur de communication avec le serveur PHP.");
-        console.error(err);
-    }
-};
-            return (
-    <div className="login-container">
-        <div className="login-box">
-            <h1 className="logo-title">ConnectHub</h1>
-            <p className="login-subtitle">Connectez-vous à votre espace</p>
-            
-            {error && <p className="error-message">{error}</p>}
-            
-            <form onSubmit={handleLogin} className="login-form">
-                <input 
-                    type="email" 
-                    placeholder="Email (ex: exemple@gmail.com)" 
-                    value={email} 
-                    onChange={(e) => setEmail(e.target.value)} 
-                    required 
-                />
-                <input 
-                    type="password" 
-                    placeholder="Mot de passe" 
-                    value={password} 
-                    onChange={(e) => setPassword(e.target.value)} 
-                    required 
-                />
+                e.preventDefault();
+                setError("");
                 
-                {/* Le bouton principal pour valider le formulaire */}
-                <button type="submit" className="login-btn">Se connecter</button>
-            </form>
+                try {
+                    const reponse = await fetch('/ConnectHub/connecthub-backend/login.php', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        // CORRECTION : On s'assure d'envoyer la clé "identifiant" pour le PHP
+                        body: JSON.stringify({ identifiant: identifiant, password: password })
+                    });
 
-            <div className="divider">ou</div>
+                    const data = await reponse.json();
 
-            {/* Le bouton secondaire qui redirige vers la page d'inscription */}
-            <button 
-                type="button" 
-                className="login-btn" 
-                onClick={() => window.location.href = "inscription.html"}
-            >
-                Créer un compte
-            </button>
-        </div>
-    </div>
-);
+                    if (data.success === true) {
+                        localStorage.setItem("userRole", data.role);
+                        localStorage.setItem("userId", data.id_user);
+                        localStorage.setItem("userPseudo", data.pseudo);
+                        
+                        window.location.href = "home.html";
+                    } else {
+                        setError(data.message);
+                    }
+                } catch (err) {
+                    setError("Erreur de communication avec le serveur PHP.");
+                    console.error(err);
+                }
+            };
 
-       
+            return (
+                <div className="login-container">
+                    <div className="login-box">
+                        <h1 className="logo-title">ConnectHub</h1>
+                        <p className="login-subtitle">Connectez-vous à votre espace</p>
+                        
+                        {error && <p className="error-message">{error}</p>}
+                        
+                        <form onSubmit={handleLogin} className="login-form">
+                            <input 
+                                type="text" /* CORRECTION : type="text" (et non "email") supprime l'obligation du @ par le navigateur */
+                                placeholder="Email ou Pseudo" 
+                                value={identifiant} 
+                                onChange={(e) => setIdentifiant(e.target.value)} 
+                                required 
+                            />
+                            <input 
+                                type="password" 
+                                placeholder="Mot de passe" 
+                                value={password} 
+                                onChange={(e) => setPassword(e.target.value)} 
+                                required 
+                            />
+                            
+                            <button type="submit" className="login-btn">Se connecter</button>
+                        </form>
+
+                        <div className="divider">ou</div>
+
+                        <button 
+                            type="button" 
+                            className="login-btn" 
+                            onClick={() => window.location.href = "inscription.html"}
+                            style={{ backgroundColor: "white", color: "black", border: "2px solid black" }}
+                        >
+                            Créer un compte
+                        </button>
+                    </div>
+                </div>
+            );
         }
 
         const root = ReactDOM.createRoot(document.getElementById('root'));
