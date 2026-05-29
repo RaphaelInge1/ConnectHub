@@ -1,84 +1,56 @@
 <?php
+// Fichier : connecthub-backend/getuserinfosandposts.php
 
-header('Content-Type: application/json');
+header("Access-Control-Allow-Origin: *");
+header("Access-Control-Allow-Headers: Content-Type");
+header("Content-Type: application/json; charset=UTF-8");
 
-$host = "localhost";
-$dbname = "connecthub";
-$username = "root";
-$password = "";
+// 1. On utilise le fichier centralisé pour la connexion au bon port !
+require_once 'db_config.php';
 
-try {
-    $pdo = new PDO(
-        "mysql:host=$host;dbname=$dbname;charset=utf8",
-        $username,
-        $password
-    );
+if (isset($_GET['id_user'])) {
+    try {
+        $userId = $_GET['id_user'];
 
-    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        // 2. Récupération de l'utilisateur (avec la fameuse virgule corrigée)
+        $stmt = $pdo->prepare("
+            SELECT id_user, pseudo, email, mot_de_passe, role, est_premium, date_inscription, bio, profile_picture, universite, est_prive
+            FROM Utilisateur
+            WHERE id_user = ?
+        ");
+        $stmt->execute([$userId]);
+        $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    // ID utilisateur récupéré dans l'URL   !!IMPORTANT!!
-    $userId = $_GET['id_user'];
+        // Si l'utilisateur n'existe pas
+        if (!$user) {
+            echo json_encode(["error" => "Utilisateur introuvable."]);
+            exit;
+        }
 
-    //Recup utilisateur
-    $stmt = $pdo->prepare("
-        SELECT id_user, pseudo, email, mot_de_passe, role, est_premium, date_inscription, bio, profile_picture, universite
-        FROM Utilisateur
-        WHERE id_user = ?
-    ");
+        // 3. Récupération des publications
+        $stmtPosts = $pdo->prepare("
+            SELECT id_post, contenu, type_media, url_fichier, date_publication, id_user, id_fil
+            FROM Publication
+            WHERE id_user = ?
+            ORDER BY date_publication DESC
+        ");
+        $stmtPosts->execute([$userId]);
+        $posts = $stmtPosts->fetchAll(PDO::FETCH_ASSOC);
 
-    $stmt->execute([$userId]);
+        // 4. Envoi du JSON pur
+        echo json_encode([
+            "user" => $user,
+            "posts" => $posts
+        ]);
 
-    $user = $stmt->fetch(PDO::FETCH_ASSOC);
-
-    // Recup posts
-    $stmtPosts = $pdo->prepare("
-        SELECT id_post, contenu, type_media, url_fichier, date_publication, id_user, id_fil
-        FROM Publication
-        WHERE id_user = ?
-        ORDER BY date_publication DESC
-    ");
-
-    $stmtPosts->execute([$userId]);
-
-    $posts = $stmtPosts->fetchAll(PDO::FETCH_ASSOC);
-
-    // envoi json
+    } catch(PDOException $e) {
+        echo json_encode([
+            "error" => "Erreur SQL : " . $e->getMessage()
+        ]);
+    }
+} else {
     echo json_encode([
-        "user" => $user,
-        "posts" => $posts
-    ]);
-
-} catch(PDOException $e) {
-    echo json_encode([
-        "error" => $e->getMessage()
+        "error" => "ID utilisateur manquant dans la requête."
     ]);
 }
 ?>
-
-<!-- pour les publications
-SELECT
-    p.id_post,
-    p.contenu,
-    p.type_media,
-    p.url_fichier,
-    p.date_publication,
-
-    u.pseudo,
-    u.profile_picture,
-
-    (
-        SELECT COUNT(*)
-        FROM Interaction i
-        WHERE i.id_post = p.id_post
-        AND i.type = 'like'
-    ) as likes
-
-FROM Publication p
-
-JOIN Utilisateur u
-ON p.id_user = u.id_user
-
-WHERE p.id_user = ?
-
-ORDER BY p.date_publication DESC
--->
