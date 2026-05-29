@@ -24,7 +24,10 @@
             const [savedIds, setSavedIds] = React.useState([]);
             const [notifs, setNotifs] = React.useState(0);
             
-            // États pour la création de publication (incluant la modale de l'ami)
+            // État pour la navigation des onglets
+            const [ongletActif, setOngletActif] = React.useState("hashtag");
+            
+            // États pour la création de publication
             const [isModalOpen, setIsModalOpen] = React.useState(false);
             const [contenuPost, setContenuPost] = React.useState("");
             const [errorMessage, setErrorMessage] = React.useState("");
@@ -33,7 +36,7 @@
             const lastScrollYRef = React.useRef(0);
             const [isHeaderVisible, setIsHeaderVisible] = React.useState(true);
 
-            // Récupération des publications réelles
+            // Récupération des publications
             const chargerPublications = async () => {
                 try {
                     const response = await fetch('/ConnectHub/connecthub-backend/get_publications.php');
@@ -156,7 +159,7 @@
                     if (data.success) {
                         setContenuPost("");
                         setIsModalOpen(false);
-                        chargerPublications(); // Recharge la liste des posts dynamiquement
+                        chargerPublications();
                     } else {
                         setErrorMessage("Erreur : " + (data.message || "Impossible de publier."));
                     }
@@ -209,9 +212,20 @@
                         <div className="admin-banner">🛠️ Mode Administrateur Activé</div>
                     )}
 
+                    {/* Navigation des onglets */}
                     <nav className="tabs">
-                        <button className="tab active">Fil public</button>
-                        <button className="tab">Abonnements</button>
+                        <button 
+                            className={`tab ${ongletActif === "hashtag" ? "active" : ""}`} 
+                            onClick={() => setOngletActif("hashtag")}
+                        >
+                            # Hashtag
+                        </button>
+                        <button 
+                            className={`tab ${ongletActif === "utilisateurs" ? "active" : ""}`} 
+                            onClick={() => setOngletActif("utilisateurs")}
+                        >
+                            @ Utilisateurs
+                        </button>
                     </nav>
 
                     {errorMessage && (
@@ -220,57 +234,62 @@
                         </div>
                     )}
 
-                    {/* Affichage des VRAIES publications */}
+                    {/* Affichage conditionnel en fonction de l'onglet actif */}
                     <main className="feed">
-                        {publications.length === 0 ? (
-                            <p style={{ textAlign: 'center', color: '#888', marginTop: '40px' }}>Aucune publication pour le moment.</p>
-                        ) : (
-                            publications.map(post => {
-                                // Vérification du statut d'enregistrement
-                                const isSaved = savedIds.includes(Number(post.id_post));
+                        {ongletActif === "hashtag" ? (
+                            publications.length === 0 ? (
+                                <p style={{ textAlign: 'center', color: '#888', marginTop: '40px' }}>Aucune publication pour le moment.</p>
+                            ) : (
+                                publications.map(post => {
+                                    const isSaved = savedIds.includes(Number(post.id_post));
 
-                                return (
-                                    <article key={post.id_post} className="post">
-                                        <div className="post-header">
-                                            <div className="post-author">
-                                                <div className="avatar" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', backgroundColor: '#e2e8f0', color: '#475569', fontWeight: 'bold' }}>
-                                                    {post.username.charAt(0).toUpperCase()}
+                                    return (
+                                        <article key={post.id_post} className="post">
+                                            <div className="post-header">
+                                                <div className="post-author">
+                                                    <div className="avatar" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', backgroundColor: '#e2e8f0', color: '#475569', fontWeight: 'bold' }}>
+                                                        {post.username.charAt(0).toUpperCase()}
+                                                    </div>
+                                                    <span className="username">@{post.username}</span>
                                                 </div>
-                                                <span className="username">@{post.username}</span>
+                                                <button className="post-options-btn">⋮</button>
                                             </div>
-                                            <button className="post-options-btn">⋮</button>
-                                        </div>
-                                        
-                                        <div className="post-content">
-                                            <p>{post.contenu}</p>
-                                        </div>
-                                        
-                                        {post.url_fichier && (
-                                            <div className="post-image-placeholder">
-                                                <img src={post.url_fichier} alt="Média" style={{ width: '100%', borderRadius: '8px' }} />
+                                            
+                                            <div className="post-content">
+                                                <p>{post.contenu}</p>
                                             </div>
-                                        )}
+                                            
+                                            {post.url_fichier && (
+                                                <div className="post-image-placeholder">
+                                                    <img src={post.url_fichier} alt="Média" style={{ width: '100%', borderRadius: '8px' }} />
+                                                </div>
+                                            )}
 
-                                        <div className="post-footer">
-                                            <div className="post-actions-left">
-                                                <button className="action-btn">❤️</button>
-                                                <button className="action-btn">💬</button>
+                                            <div className="post-footer">
+                                                <div className="post-actions-left">
+                                                    <button className="action-btn">❤️</button>
+                                                    <button className="action-btn">💬</button>
+                                                </div>
+                                                <button
+                                                    className="action-btn"
+                                                    onClick={() => handleEnregistrer(post.id_post)}
+                                                    title={isSaved ? "Retirer des favoris" : "Enregistrer"}
+                                                >
+                                                    {isSaved ? "🚫" : "💾"}
+                                                </button>
                                             </div>
-                                            <button
-                                                className="action-btn"
-                                                onClick={() => handleEnregistrer(post.id_post)}
-                                                title={isSaved ? "Retirer des favoris" : "Enregistrer"}
-                                            >
-                                                {isSaved ? "🚫" : "💾"}
-                                            </button>
-                                        </div>
-                                    </article>
-                                );
-                            })
+                                        </article>
+                                    );
+                                })
+                            )
+                        ) : (
+                            <div style={{ textAlign: 'center', padding: '40px 20px', color: '#64748b' }}>
+                                <p style={{ fontSize: '14px', lineHeight: '1.5' }}>Le module de recherche et d'affichage des utilisateurs est en cours de développement.</p>
+                            </div>
                         )}
                     </main>
 
-                    {/* Fenêtre modale de création de publication (Version de votre ami avec les inputs file) */}
+                    {/* Fenêtre modale de création de publication */}
                     {isModalOpen && (
                         <div className="modal-overlay">
                             <div className="modal-content">
