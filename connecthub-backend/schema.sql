@@ -24,6 +24,9 @@ CREATE TABLE Utilisateur (
     universite VARCHAR(100) NOT NULL,
     role VARCHAR(20) NOT NULL DEFAULT 'lambda',
     est_premium BOOLEAN NOT NULL DEFAULT FALSE,
+    bio TEXT DEFAULT NULL,
+    profile_picture VARCHAR(255) DEFAULT NULL,
+    est_prive BOOLEAN NOT NULL DEFAULT FALSE,
     date_inscription TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
