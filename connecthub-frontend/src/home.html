@@ -22,37 +22,41 @@
             // On récupère le rôle et le pseudo dans la mémoire
             const role = localStorage.getItem("userRole") || "etudiant";
             const pseudo = localStorage.getItem("userPseudo") || "Utilisateur";
-            
-            // Etat pour le nouveau post
-            const [newPublications, setNewPublications] = React.useState("");
 
+            const [isModalOpen, setIsModalOpen] = React.useState(false);
+            const [contenuPost, setContenuPost] = React.useState("");
+            
+
+            // Fonction pour publier un nouveau post
             const handlePublier = async (e) => {
                 e.preventDefault();
                 
-                if (!newPublications.trim()) return;//on retourne rien si c'est vide
+                if (!contenuPost.trim()) return;//on retourne rien si c'est vide
                 
                 const userID = localStorage.getItem("userId") || 1;
                 
                 try {
-                    const response = await fetch('creer_publication.php', {
+                    const response = await fetch('../../connecthub-backend/creer_publication.php', {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json'
                         },
                         body: JSON.stringify({
-                            contenu: newPublications,
+                            contenu: contenuPost,
                             id_user: userID
                         })
                     });
                     const data = await response.json();
 
                     if (data.success) {
-                        setNewPublications("");
+                        setContenuPost("");
+                        setIsModalOpen(false);
+                        window.location.reload(); // Recharge la page pour afficher le nouveau post
                     } else {
                         setError("Erreur lors de la publication : " + data.message);
                     }
                 } catch (error) {
-                    console.error("Erreur de connexion:", error);
+                    console.error("Erreur de connexion back-end:", error);
                 }
             };
 
@@ -189,11 +193,38 @@
                         ))}
                     </main>
 
+                    {isModalOpen && (
+                        <div className="modal-overlay">
+                            <div className="modal-content">
+                                <h3>Nouvelle Publication</h3>
+                                <form onSubmit={handlePublier}>
+                                    <textarea 
+                                        placeholder="Quoi de neuf aujourd'hui ?" 
+                                        value={contenuPost}
+                                        onChange={(e) => setContenuPost(e.target.value)}
+                                        rows="5"
+                                        required
+                                    />
+                                    <div className="modal-actions">
+                                        <button type="button" className="btn-annuler" onClick={() => setIsModalOpen(false)}>
+                                            Annuler
+                                        </button>
+                                        <button type="submit" className="btn-valider">
+                                            Publier
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    )}
+
                     <nav className="bottom-nav">
                         <button className="nav-icon" onClick={() => window.location.href = "home.html"}>🏠</button>
                         <button className="nav-icon">🔍</button>
-                        <button className="nav-add-btn">➕</button>
                         
+                        <button className="nav-add-btn" onClick={() => setIsModalOpen(true)}>➕</button>
+                        
+
                         {/* BOUTON MESSAGE AVEC LE RADAR DYNAMIQUE */}
                         <button className="nav-icon" onClick={() => window.location.href = "conversation.html"} style={{ position: 'relative' }}>
                             💬
