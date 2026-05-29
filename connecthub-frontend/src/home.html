@@ -92,12 +92,12 @@ const pseudo = localStorage.getItem("userPseudo") || "Utilisateur";
                     </main>
 
                     <nav className="bottom-nav">
-                        <button className="nav-icon">🏠</button>
+                        <button className="nav-icon" onClick={() => window.location.href = "home.html"}>🏠</button>
                         <button className="nav-icon">🔍</button>
                         <button className="nav-add-btn">➕</button>
                         <button className="nav-icon">💬</button>
-                        <button className="nav-icon">👤</button>
-                    </nav>
+                        <button className="nav-icon" onClick={() => window.location.href = "parametre.html"}>👤</button>
+                        </nav>
                 </div>
             );
         }
