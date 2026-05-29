@@ -37,6 +37,7 @@ CREATE TABLE Fil_Discussion (
     FOREIGN KEY (id_createur) REFERENCES Utilisateur(id_user) ON DELETE CASCADE
 );
 
+
 -- Table Publication (Les cours et documents partagés)
 CREATE TABLE Publication (
     id_post INT AUTO_INCREMENT PRIMARY KEY,
@@ -69,6 +70,7 @@ CREATE TABLE Message (
     date_envoi TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     id_expediteur INT NOT NULL,
     id_destinataire INT NOT NULL,
+    est_lu BOOLEAN NOT NULL DEFAULT 0,
     FOREIGN KEY (id_expediteur) REFERENCES Utilisateur(id_user) ON DELETE CASCADE
 );
 

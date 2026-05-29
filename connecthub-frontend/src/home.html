@@ -19,81 +19,106 @@
         ];
 
         function Home() {
-            // On récupère le rôle dans la mémoire (par défaut, on met 'etudiant' si on y va direct)
+            // On récupère le rôle et le pseudo dans la mémoire
             const role = localStorage.getItem("userRole") || "etudiant";
+            const pseudo = localStorage.getItem("userPseudo") || "Utilisateur";
+
+            // --- RADAR DE NOTIFICATIONS EN TEMPS RÉEL ---
+            const [notifs, setNotifs] = React.useState(0);
+
+            React.useEffect(() => {
+                const id_user = localStorage.getItem("userId");
+                if (!id_user) return;
+
+                const checkNotifs = async () => {
+                    try {
+                        const response = await fetch('/ConnectHub/connecthub-backend/get_notifs.php', {
+                            method: 'POST', 
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ id_user: id_user })
+                        });
+                        const data = await response.json();
+                        if (data.success) setNotifs(data.non_lus);
+                    } catch(e) {}
+                };
+
+                checkNotifs(); // 1er check immédiat
+                const interval = setInterval(checkNotifs, 3000); // Radar qui tourne toutes les 3 secondes !
+                return () => clearInterval(interval);
+            }, []);
+            // --------------------------------------------
 
             // SYSTÈME DE DÉFILEMENT 
-const [isHeaderVisible, setIsHeaderVisible] = React.useState(true);
-const [lastScrollY, setLastScrollY] = React.useState(0);
+            const [isHeaderVisible, setIsHeaderVisible] = React.useState(true);
+            const [lastScrollY, setLastScrollY] = React.useState(0);
 
-React.useEffect(() => {
-    const handleScroll = () => {
-        const currentScrollY = window.scrollY;
-        // Si on descend et qu'on a passé les 50 premiers pixels, on cache
-        if (currentScrollY > lastScrollY && currentScrollY > 50) {
-            setIsHeaderVisible(false);
-        } else {
-            // Si on remonte, on affiche
-            setIsHeaderVisible(true);
-        }
-        setLastScrollY(currentScrollY);
-    };
+            React.useEffect(() => {
+                const handleScroll = () => {
+                    const currentScrollY = window.scrollY;
+                    // Si on descend et qu'on a passé les 50 premiers pixels, on cache
+                    if (currentScrollY > lastScrollY && currentScrollY > 50) {
+                        setIsHeaderVisible(false);
+                    } else {
+                        // Si on remonte, on affiche
+                        setIsHeaderVisible(true);
+                    }
+                    setLastScrollY(currentScrollY);
+                };
 
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-}, [lastScrollY]);
+                window.addEventListener('scroll', handleScroll);
+                return () => window.removeEventListener('scroll', handleScroll);
+            }, [lastScrollY]);
+
             // Fonction pour se déconnecter
             const handleLogout = () => {
-                localStorage.removeItem("userRole"); // On vide la mémoire
-                window.location.href = "connexion.html"; // On retourne à la connexion
+                localStorage.removeItem("userRole"); 
+                window.location.href = "connexion.html"; 
             };
-// On récupère le pseudo (et on met "Utilisateur" par défaut si jamais y'a un bug)
-const pseudo = localStorage.getItem("userPseudo") || "Utilisateur";
+
             return (
                 <div className="app-container">
                     
-                    {/* En-tête avec Logo et bouton Quitter */}
-{/* L'en-tête qui bouge avec le scroll */}
-<header style={{ 
-    padding: '15px 20px', 
-    backgroundColor: 'rgba(255, 255, 255, 0.95)', // Légèrement transparent
-    borderBottom: '1px solid #eaeaea', 
-    position: 'fixed', // On le fixe par rapport à l'écran
-    top: 0, left: 0, right: 0, 
-    zIndex: 100,
-    transition: 'transform 0.3s ease-in-out',
-    // La ligne magique : si ce n'est pas visible, on le décale de 100% vers le haut !
-    transform: isHeaderVisible ? 'translateY(0)' : 'translateY(-100%)' 
-}}>
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        
-        {/* Côté Gauche : Textes */}
-        <div>
-            <h1 style={{ margin: '0 0 8px 0', fontSize: '22px', color: '#2563eb', fontWeight: '800' }}>ConnectHub</h1>
-            <p style={{ margin: '0 0 4px 0', color: '#666', fontSize: '13px' }}>
-                Bonjour, <strong>{pseudo}</strong> 👋
-            </p>
-            <h2 style={{ margin: 0, fontSize: '17px', fontWeight: '700' }}>
-                Votre fil d'actualité
-            </h2>
-        </div>
+                    {/* L'en-tête qui bouge avec le scroll */}
+                    <header style={{ 
+                        padding: '15px 20px', 
+                        backgroundColor: 'rgba(255, 255, 255, 0.95)', 
+                        borderBottom: '1px solid #eaeaea', 
+                        position: 'fixed', 
+                        top: 0, left: 0, right: 0, 
+                        zIndex: 100,
+                        transition: 'transform 0.3s ease-in-out',
+                        transform: isHeaderVisible ? 'translateY(0)' : 'translateY(-100%)' 
+                    }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                            
+                            {/* Côté Gauche : Textes */}
+                            <div>
+                                <h1 style={{ margin: '0 0 8px 0', fontSize: '22px', color: '#2563eb', fontWeight: '800' }}>ConnectHub</h1>
+                                <p style={{ margin: '0 0 4px 0', color: '#666', fontSize: '13px' }}>
+                                    Bonjour, <strong>{pseudo}</strong> 👋
+                                </p>
+                                <h2 style={{ margin: 0, fontSize: '17px', fontWeight: '700' }}>
+                                    Votre fil d'actualité
+                                </h2>
+                            </div>
 
-        {/* Côté Droit : Cloche en haut, Quitter en bas */}
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '5px' }}>
-            <span style={{ fontSize: '28px', cursor: 'pointer', lineHeight: '1' }}>🔔</span>
-            <button 
-                onClick={handleLogout} 
-                style={{ backgroundColor: 'transparent', color: '#dc2626', border: '1px solid #dc2626', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
-            >
-                Quitter
-            </button>
-        </div>
+                            {/* Côté Droit : Cloche en haut, Quitter en bas */}
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '5px' }}>
+                                <span style={{ fontSize: '28px', cursor: 'pointer', lineHeight: '1' }}>🔔</span>
+                                <button 
+                                    onClick={handleLogout} 
+                                    style={{ backgroundColor: 'transparent', color: '#dc2626', border: '1px solid #dc2626', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
+                                >
+                                    Quitter
+                                </button>
+                            </div>
 
-    </div>
-</header>
+                        </div>
+                    </header>
 
-{/* Un espace invisible pour éviter que le premier post ne soit caché sous l'en-tête fixe */}
-<div style={{ height: '110px' }}></div>
+                    {/* Un espace invisible pour éviter que le premier post ne soit caché sous l'en-tête fixe */}
+                    <div style={{ height: '110px' }}></div>
+
                     {/* LA MAGIE DU CAMÉLÉON : Ceci ne s'affiche QUE si on est admin */}
                     {role === "admin" && (
                         <div className="admin-banner">
@@ -135,9 +160,19 @@ const pseudo = localStorage.getItem("userPseudo") || "Utilisateur";
                         <button className="nav-icon" onClick={() => window.location.href = "home.html"}>🏠</button>
                         <button className="nav-icon">🔍</button>
                         <button className="nav-add-btn">➕</button>
-                        <button className="nav-icon" onClick={() => window.location.href = "conversation.html"}>💬</button>
+                        
+                        {/* BOUTON MESSAGE AVEC LE RADAR DYNAMIQUE */}
+                        <button className="nav-icon" onClick={() => window.location.href = "conversation.html"} style={{ position: 'relative' }}>
+                            💬
+                            {notifs > 0 && (
+                                <span style={{ position: 'absolute', top: '-4px', right: '-4px', backgroundColor: '#dc2626', color: 'white', fontSize: '10px', fontWeight: 'bold', borderRadius: '50%', width: '16px', height: '16px', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+                                    {notifs}
+                                </span>
+                            )}
+                        </button>
+
                         <button className="nav-icon" onClick={() => window.location.href = "parametre.html"}>👤</button>
-                        </nav>
+                    </nav>
                 </div>
             );
         }

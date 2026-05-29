@@ -3,95 +3,261 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Messages - ConnectHub</title>
+    <title>Messagerie - ConnectHub</title>
     <link rel="stylesheet" href="style.css">
     <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
     <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
     <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
 </head>
-<body>
+<body style="background-color: #fcfcfc;">
     <div id="root"></div>
 
     <script type="text/babel">
-        function Conversation() {
-            const [nouveauMessage, setNouveauMessage] = React.useState("");
+        function Messagerie() {
+            const id_user = localStorage.getItem("userId");
             const pseudoUtilisateur = localStorage.getItem("userPseudo") || "Moi";
+            
+            // --- ÉTATS ---
+            const [chatActif, setChatActif] = React.useState(null); 
+            const [conversations, setConversations] = React.useState([]);
+            const [messages, setMessages] = React.useState([]);
+            const [nouveauMessage, setNouveauMessage] = React.useState("");
+            
+            // États pour la création
+            const [modeCreation, setModeCreation] = React.useState(false);
+            const [recherchePseudo, setRecherchePseudo] = React.useState("");
+            const [premierMessage, setPremierMessage] = React.useState("");
+            const [erreurCreation, setErreurCreation] = React.useState("");
 
-            // V1 : Fausses données pour le design (Mockup)
-            const [messages, setMessages] = React.useState([
-                { id: 1, expediteur: "Raphaël", texte: "Salut ! Tu as compris le cours de dev de ce matin ?", isMe: false },
-                { id: 2, expediteur: "Moi", texte: "Oui, c'était super clair ! Je peux t'envoyer mes notes si tu veux.", isMe: true },
-                { id: 3, expediteur: "Raphaël", texte: "Oh oui je veux bien, ça me sauverait la vie ! 🙏", isMe: false }
-            ]);
+            // --- NOUVEAU : LE RADAR GLOBAL DE NOTIFS ---
+            const [notifsGlobales, setNotifsGlobales] = React.useState(0);
 
-            const handleEnvoyer = (e) => {
-                e.preventDefault();
-                if (!nouveauMessage.trim()) return; // On empêche d'envoyer du vide
-
-                // On crée la nouvelle bulle de message
-                const nouveau = {
-                    id: Date.now(),
-                    expediteur: pseudoUtilisateur,
-                    texte: nouveauMessage,
-                    isMe: true
-                };
+            React.useEffect(() => {
+                if (!id_user) return;
                 
-                // On l'ajoute à la liste existante
-                setMessages([...messages, nouveau]);
-                setNouveauMessage(""); // On vide la case
+                // 1. Charger la liste des conversations (qui contient les pastilles par contact)
+                chargerConversations();
+                
+                // 2. Démarrer le radar pour le badge rouge en bas
+                const checkNotifs = async () => {
+                    try {
+                        const response = await fetch('/ConnectHub/connecthub-backend/get_notifs.php', {
+                            method: 'POST', headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ id_user: id_user })
+                        });
+                        const data = await response.json();
+                        if (data.success) {
+                            setNotifsGlobales(data.non_lus);
+                            // On actualise aussi la liste des conversations pour voir les nouvelles pastilles !
+                            chargerConversations(); 
+                        }
+                    } catch(e) {}
+                };
+
+                checkNotifs();
+                const intervalGlobal = setInterval(checkNotifs, 3000);
+                return () => clearInterval(intervalGlobal);
+            }, [id_user]);
+
+
+            // 3. Radar de messages pour le chat OUVERT
+            React.useEffect(() => {
+                let intervalChat;
+                if (chatActif) {
+                    chargerMessages(chatActif.id);
+                    intervalChat = setInterval(() => chargerMessages(chatActif.id), 3000);
+                }
+                return () => clearInterval(intervalChat);
+            }, [chatActif]);
+
+
+            // --- FONCTIONS CORRÉLÉES AU PHP ---
+            const chargerConversations = async () => {
+                try {
+                    const response = await fetch('/ConnectHub/connecthub-backend/get_conversations.php', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ id_user: id_user })
+                    });
+                    const data = await response.json();
+                    if(data.success) setConversations(data.conversations);
+                } catch(e) { console.error(e); }
             };
 
+            const chargerMessages = async (id_contact) => {
+                try {
+                    const response = await fetch('/ConnectHub/connecthub-backend/get_messages.php', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ id_user: id_user, id_contact: id_contact })
+                    });
+                    const data = await response.json();
+                    if(data.success) setMessages(data.messages);
+                } catch(e) { console.error(e); }
+            };
+
+            const handleCreerDiscussion = async (e) => {
+                e.preventDefault();
+                setErreurCreation("");
+                try {
+                    const response = await fetch('/ConnectHub/connecthub-backend/creer_conversation.php', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ id_user: id_user, pseudo_destinataire: recherchePseudo, premier_message: premierMessage })
+                    });
+                    const data = await response.json();
+                    if(data.success) {
+                        setModeCreation(false); setRecherchePseudo(""); setPremierMessage("");
+                        chargerConversations(); 
+                    } else {
+                        setErreurCreation(data.message);
+                    }
+                } catch(err) {}
+            };
+
+            const handleEnvoyerMessage = async (e) => {
+                e.preventDefault();
+                if (!nouveauMessage.trim() || !chatActif) return;
+                try {
+                    const response = await fetch('/ConnectHub/connecthub-backend/envoyer_message.php', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ id_expediteur: id_user, id_destinataire: chatActif.id, contenu: nouveauMessage })
+                    });
+                    const data = await response.json();
+                    if (data.success) {
+                        setNouveauMessage("");
+                        chargerMessages(chatActif.id);
+                    }
+                } catch(e) {}
+            };
+
+            // ==========================================
+            // VUE 1 : LA LISTE DE TOUTES LES CONVERSATIONS
+            // ==========================================
+            if (chatActif === null) {
+                return (
+                    <div className="app-container" style={{ display: 'flex', flexDirection: 'column', height: '100vh', paddingBottom: '60px' }}>
+                        
+                        <header style={{ padding: '15px 20px', backgroundColor: 'white', borderBottom: '1px solid #eaeaea', position: 'sticky', top: 0, zIndex: 10 }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <h1 style={{ margin: 0, fontSize: '22px', fontWeight: '800' }}>Messages</h1>
+                                <button onClick={() => setModeCreation(!modeCreation)} style={{ background: 'none', border: 'none', fontSize: '24px', cursor: 'pointer' }}>
+                                    {modeCreation ? '✖' : '📝'}
+                                </button>
+                            </div>
+                        </header>
+
+                        {modeCreation && (
+                            <div style={{ background: '#f8f9fa', padding: '15px', borderBottom: '1px solid #ddd' }}>
+                                <h3 style={{ margin: '0 0 10px 0', fontSize: '15px', color: '#333' }}>Nouvelle discussion</h3>
+                                {erreurCreation && <p style={{ color: '#dc2626', fontSize: '13px', fontWeight: 'bold', margin: '5px 0', backgroundColor: '#ffeeec', padding: '8px', borderRadius: '5px', border: '1px solid #f5c2c2' }}>{erreurCreation}</p>}
+                                <form onSubmit={handleCreerDiscussion} className="login-form" style={{ gap: '8px' }}>
+                                    <input type="text" placeholder="Pseudo exact du destinataire" value={recherchePseudo} onChange={(e) => setRecherchePseudo(e.target.value)} required />
+                                    <input type="text" placeholder="Votre premier message..." value={premierMessage} onChange={(e) => setPremierMessage(e.target.value)} required />
+                                    <div style={{ display: 'flex', gap: '10px' }}>
+                                        <button type="submit" className="login-btn" style={{ padding: '8px', fontSize: '13px' }}>Démarrer la discussion</button>
+                                        <button type="button" onClick={() => setModeCreation(false)} style={{ backgroundColor: '#ccc', color: 'black', padding: '8px', borderRadius: '8px', border: 'none', cursor: 'pointer', fontSize: '13px' }}>Annuler</button>
+                                    </div>
+                                </form>
+                            </div>
+                        )}
+
+                        <main style={{ flex: 1, overflowY: 'auto' }}>
+                            {conversations.length === 0 ? (
+                                <p style={{ textAlign: 'center', color: '#888', marginTop: '40px', fontSize: '14px' }}>Aucune conversation en cours. Cliquez sur 📝 pour écrire à un étudiant.</p>
+                            ) : (
+                                conversations.map(conv => (
+                                    <div key={conv.id} onClick={() => setChatActif(conv)} style={{ display: 'flex', alignItems: 'center', padding: '15px 20px', borderBottom: '1px solid #f8f9fa', cursor: 'pointer', backgroundColor: 'white' }}>
+                                        <div style={{ width: '48px', height: '48px', backgroundColor: '#2563eb', color: 'white', borderRadius: '50%', marginRight: '15px', display: 'flex', justifyContent: 'center', alignItems: 'center', fontWeight: 'bold', fontSize: '16px', flexShrink: 0 }}>
+                                            {conv.nom.charAt(0).toUpperCase()}
+                                        </div>
+                                        
+                                        <div style={{ flex: 1, overflow: 'hidden' }}>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                                                <h3 style={{ margin: 0, fontSize: '15px', fontWeight: conv.nonLu > 0 ? '800' : '600' }}>{conv.nom}</h3>
+                                                <span style={{ fontSize: '12px', color: conv.nonLu > 0 ? '#2563eb' : '#94a3b8', fontWeight: conv.nonLu > 0 ? 'bold' : 'normal' }}>{conv.heure}</span>
+                                            </div>
+                                            <p style={{ margin: 0, fontSize: '14px', color: conv.nonLu > 0 ? '#1e293b' : '#64748b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontWeight: conv.nonLu > 0 ? '600' : 'normal' }}>
+                                                {conv.dernierMessage}
+                                            </p>
+                                        </div>
+
+                                        {conv.nonLu > 0 && (
+                                            <div style={{ backgroundColor: '#dc2626', color: 'white', fontSize: '10px', fontWeight: 'bold', width: '18px', height: '18px', borderRadius: '50%', display: 'flex', justifyContent: 'center', alignItems: 'center', marginLeft: '10px' }}>
+                                                {conv.nonLu}
+                                            </div>
+                                        )}
+                                    </div>
+                                ))
+                            )}
+                        </main>
+
+                        <nav className="bottom-nav">
+                            <button className="nav-icon" onClick={() => window.location.href = "home.html"}>🏠</button>
+                            <button className="nav-icon">🔍</button>
+                            <button className="nav-add-btn">➕</button>
+                            
+                            {/* LE VRAI BOUTON MESSAGE DYNAMIQUE (Comme sur home.html) */}
+                            <button className="nav-icon active-nav" onClick={() => window.location.href = "conversation.html"} style={{ position: 'relative' }}>
+                                💬
+                                {notifsGlobales > 0 && (
+                                    <span style={{ position: 'absolute', top: '-4px', right: '-4px', backgroundColor: '#dc2626', color: 'white', fontSize: '10px', fontWeight: 'bold', borderRadius: '50%', width: '16px', height: '16px', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+                                        {notifsGlobales}
+                                    </span>
+                                )}
+                            </button>
+
+                            <button className="nav-icon" onClick={() => window.location.href = "parametres.html"}>👤</button>
+                        </nav>
+                    </div>
+                );
+            }
+
+            // ==========================================
+            // VUE 2 : L'INTÉRIEUR D'UNE CONVERSATION
+            // ==========================================
             return (
-                /* On bloque la hauteur à 100vh pour que seule la zone des messages défile */
                 <div className="app-container" style={{ display: 'flex', flexDirection: 'column', height: '100vh', backgroundColor: '#fcfcfc' }}>
                     
-                    {/* EN-TÊTE FIXE */}
-                    <header className="top-header parametres-header" style={{ position: 'sticky', top: 0, zIndex: 10, borderBottom: '1px solid #eee' }}>
-                        <button className="header-icon" onClick={() => window.location.href = "home.html"}>❮</button>
-                        
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                            <div className="avatar" style={{ width: '35px', height: '35px', margin: 0 }}></div>
-                            <h1 className="page-title" style={{ fontSize: '18px' }}>Raphaël</h1>
+                    <header style={{ padding: '15px 20px', backgroundColor: 'white', borderBottom: '1px solid #eee', display: 'flex', alignItems: 'center', gap: '15px', position: 'sticky', top: 0, zIndex: 10 }}>
+                        <button onClick={() => { setChatActif(null); chargerConversations(); }} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer', color: '#2563eb' }}>❮</button>
+                        <div style={{ width: '35px', height: '35px', backgroundColor: '#2563eb', color: 'white', borderRadius: '50%', display: 'flex', justifyContent: 'center', alignItems: 'center', fontWeight: 'bold', fontSize: '14px' }}>
+                            {chatActif.nom.charAt(0).toUpperCase()}
                         </div>
-                        
-                        <div className="header-icon" style={{ fontSize: '20px' }}>📞</div>
+                        <h1 style={{ margin: 0, fontSize: '17px', fontWeight: 'bold' }}>{chatActif.nom}</h1>
                     </header>
 
-                    {/* ZONE DES MESSAGES (Défilable) */}
                     <main style={{ flex: 1, overflowY: 'auto', padding: '15px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                        
-                        <p style={{ textAlign: 'center', fontSize: '12px', color: '#999', margin: '10px 0' }}>Aujourd'hui à 10:42</p>
-
-                        {messages.map((msg) => (
-                            <div key={msg.id} style={{ 
-                                alignSelf: msg.isMe ? 'flex-end' : 'flex-start',
-                                backgroundColor: msg.isMe ? '#2563eb' : '#e5e7eb',
-                                color: msg.isMe ? 'white' : 'black',
-                                padding: '12px 16px',
-                                // La bordure s'arrondit différemment si c'est moi ou l'autre
-                                borderRadius: msg.isMe ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
-                                maxWidth: '75%',
-                                boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
-                            }}>
-                                <p style={{ margin: 0, fontSize: '15px', lineHeight: '1.4' }}>{msg.texte}</p>
-                            </div>
-                        ))}
+                        {messages.length === 0 ? (
+                            <p style={{ textAlign: 'center', color: '#999', fontSize: '13px', marginTop: '20px' }}>Aucun historique. Dites bonjour !</p>
+                        ) : (
+                            messages.map((msg) => {
+                                const cEstMoi = msg.id_expediteur == id_user;
+                                return (
+                                    <div key={msg.id_message} style={{ 
+                                        alignSelf: cEstMoi ? 'flex-end' : 'flex-start',
+                                        backgroundColor: cEstMoi ? '#2563eb' : '#e5e7eb',
+                                        color: cEstMoi ? 'white' : 'black',
+                                        padding: '12px 16px',
+                                        borderRadius: cEstMoi ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
+                                        maxWidth: '75%',
+                                        boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
+                                    }}>
+                                        <p style={{ margin: 0, fontSize: '15px', lineHeight: '1.4' }}>{msg.contenu}</p>
+                                    </div>
+                                );
+                            })
+                        )}
                     </main>
 
-                    {/* ZONE DE SAISIE (Fixée en bas) */}
-                    <div style={{ padding: '10px 15px', backgroundColor: 'white', borderTop: '1px solid #ddd', paddingBottom: '20px' }}>
-                        <form onSubmit={handleEnvoyer} style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-                            <button type="button" style={{ background: 'none', border: 'none', fontSize: '24px', color: '#666' }}>+</button>
-                            
+                    <div style={{ padding: '10px 15px', backgroundColor: 'white', borderTop: '1px solid #ddd', paddingBottom: '25px' }}>
+                        <form onSubmit={handleEnvoyerMessage} style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
                             <input 
                                 type="text" 
-                                placeholder="Message..." 
+                                placeholder="Écrire un message..." 
                                 value={nouveauMessage}
                                 onChange={(e) => setNouveauMessage(e.target.value)}
                                 style={{ flex: 1, padding: '12px 20px', borderRadius: '25px', border: '1px solid #ccc', outline: 'none', fontSize: '15px' }}
                             />
-                            
-                            {/* Le bouton envoyer n'apparaît que si on a commencé à taper ! */}
                             {nouveauMessage.trim() && (
                                 <button type="submit" style={{ backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: '50%', width: '40px', height: '40px', display: 'flex', justifyContent: 'center', alignItems: 'center', cursor: 'pointer', fontSize: '18px' }}>
                                     ➤
@@ -104,7 +270,7 @@
         }
 
         const root = ReactDOM.createRoot(document.getElementById('root'));
-        root.render(<Conversation />);
+        root.render(<Messagerie />);
     </script>
 </body>
 </html>
