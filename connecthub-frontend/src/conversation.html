@@ -17,7 +17,6 @@
             const id_user = localStorage.getItem("userId");
             const pseudoUtilisateur = localStorage.getItem("userPseudo") || "Moi";
             
-            // Variables d'état générales
             const [chatActif, setChatActif] = React.useState(null); 
             const [conversations, setConversations] = React.useState([]);
             const [groupes, setGroupes] = React.useState([]);
@@ -27,11 +26,9 @@
             const [ongletActif, setOngletActif] = React.useState("prive");
             const [modeCreation, setModeCreation] = React.useState(false);
             
-            // Variables d'état pour la création de conversations privées
             const [recherchePseudo, setRecherchePseudo] = React.useState("");
             const [premierMessage, setPremierMessage] = React.useState("");
             
-            // Variables d'état pour la création de groupe
             const [nomGroupe, setNomGroupe] = React.useState("");
             const [descriptionGroupe, setDescriptionGroupe] = React.useState("");
             const [profilePictureGroupe, setProfilePictureGroupe] = React.useState("");
@@ -39,17 +36,14 @@
             
             const [notifsGlobales, setNotifsGlobales] = React.useState(0);
 
-            // Variables d'état pour la gestion du panneau de paramètres de groupe
             const [voirParametres, setVoirParametres] = React.useState(false);
             const [infosGroupe, setInfosGroupe] = React.useState({ membres: [], invitations: [], infos: {}, mon_role: 'membre' });
             const [pseudoAAjouter, setPseudoAAjouter] = React.useState("");
 
-            // Variables d'état pour l'édition du groupe
             const [modeEditionGroupe, setModeEditionGroupe] = React.useState(false);
             const [editDescription, setEditDescription] = React.useState("");
             const [editProfilePicture, setEditProfilePicture] = React.useState("");
 
-            // Initialisation et rafraîchissement des listes
             React.useEffect(() => {
                 if (id_user) {
                     chargerConversations();
@@ -66,7 +60,6 @@
                 }
             }, [id_user]);
 
-            // Rafraîchissement des messages du chat actif
             React.useEffect(() => {
                 let intervalChat;
                 if (chatActif) {
@@ -96,7 +89,6 @@
                 } catch(e) {}
             };
 
-            // Actions de création
             const handleCreerPrive = async (e) => {
                 e.preventDefault(); setErreurCreation("");
                 try {
@@ -130,7 +122,6 @@
                 } catch(e) {}
             };
 
-            // Actions d'administration de groupe
             const ouvrirParametres = async () => {
                 setVoirParametres(!voirParametres);
                 if (!voirParametres) chargerInfosGroupe();
@@ -195,7 +186,6 @@
                 } catch(e) {}
             };
 
-            // Fonctions de rendu visuel
             const renderAvatar = (conv) => {
                 const isPrive = conv.type === 'prive';
                 if (conv.profile_picture) {
@@ -220,6 +210,7 @@
                 );
             };
 
+            // LE COMPOSANT DE NAVIGATION CORRIGÉ (Lien profil.html et active-nav uniquement sur message)
             const composantNavigationBas = (
                 <nav className="bottom-nav">
                     <button className="nav-icon" onClick={() => window.location.href = "home.html"}>🏠</button>
@@ -228,11 +219,10 @@
                     <button className="nav-icon active-nav" onClick={() => window.location.href = "conversation.html"} style={{ position: 'relative' }}>
                         💬{notifsGlobales > 0 && <span style={{ position: 'absolute', top: '-4px', right: '-4px', backgroundColor: '#dc2626', color: 'white', fontSize: '9px', fontWeight: 'bold', borderRadius: '50%', width: '15px', height: '15px', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>{notifsGlobales}</span>}
                     </button>
-                    <button className="nav-icon" onClick={() => window.location.href = "parametres.html"}>👤</button>
+                    <button className="nav-icon" onClick={() => window.location.href = "profil.html"}>👤</button>
                 </nav>
             );
 
-            // Rendu de la vue par défaut (Liste des conversations)
             if (chatActif === null) {
                 const listeAffichee = ongletActif === "prive" ? conversations : groupes;
                 return (
@@ -281,12 +271,13 @@
                                 </div>
                             ))}
                         </main>
+                        
+                        {/* Intégration de la navigation */}
                         {composantNavigationBas}
                     </div>
                 );
             }
 
-            // Rendu de la vue Chat ou Paramètres
             return (
                 <div className="app-container" style={{ display: 'flex', flexDirection: 'column', height: '100vh', backgroundColor: '#fcfcfc', paddingBottom: '60px' }}>
                     <header style={{ padding: '15px 20px', backgroundColor: 'white', borderBottom: '1px solid #eee', display: 'flex', alignItems: 'center', justifyContent: 'space-between', position: 'sticky', top: 0, zIndex: 10 }}>
@@ -302,7 +293,6 @@
 
                     {voirParametres ? (
                         <main style={{ flex: 1, overflowY: 'auto', padding: '20px', backgroundColor: '#f1f5f9' }}>
-                            {/* Section Informations du groupe et Édition */}
                             <div style={{ backgroundColor: 'white', padding: '15px', borderRadius: '10px', marginBottom: '20px', textAlign: 'center', position: 'relative' }}>
                                 {infosGroupe.mon_role === 'admin' && (
                                     <button onClick={() => setModeEditionGroupe(!modeEditionGroupe)} style={{ position: 'absolute', top: '10px', right: '10px', background: 'none', border: 'none', cursor: 'pointer', color: '#2563eb', fontSize: '12px', fontWeight: 'bold' }}>
@@ -333,7 +323,6 @@
                                 )}
                             </div>
                             
-                            {/* Section d'ajout de membres */}
                             {infosGroupe.mon_role === 'admin' && (
                                 <div style={{ backgroundColor: 'white', padding: '15px', borderRadius: '10px', marginBottom: '20px' }}>
                                     <h3 style={{ margin: '0 0 10px 0', fontSize: '14px' }}>Ajouter un membre</h3>
@@ -343,46 +332,7 @@
                                     </form>
                                 </div>
                             )}
-                            {/* Bouton Quitter le groupe (visible seulement si l'utilisateur n'est pas le créateur) */}
-{infosGroupe.mon_role !== 'createur' && (
-    <button 
-        onClick={async () => {
-            if (window.confirm("Êtes-vous sûr de vouloir quitter ce groupe ?")) {
-                try {
-                    const res = await fetch('/ConnectHub/connecthub-backend/groupe_action.php', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ 
-                            action: 'quitter', 
-                            id_user: id_user, 
-                            id_groupe: chatActif.id 
-                        })
-                    });
-                    const data = await res.json();
-                    if (data.success) {
-                        setChatActif(null); // On ferme la discussion
-                        chargerConversations(); // On rafraîchit la liste
-                    } else {
-                        alert(data.message);
-                    }
-                } catch(e) { alert("Erreur réseau"); }
-            }
-        }}
-        style={{ 
-            marginTop: '20px',
-            backgroundColor: '#ef4444', 
-            color: 'white', 
-            padding: '10px 20px', 
-            borderRadius: '8px', 
-            border: 'none', 
-            cursor: 'pointer',
-            width: '100%' 
-        }}
-    >
-        Quitter le groupe
-    </button>
-)}
-                            {/* Section des invitations en attente */}
+
                             {infosGroupe.mon_role === 'admin' && infosGroupe.invitations && infosGroupe.invitations.length > 0 && (
                                 <div style={{ backgroundColor: 'white', padding: '15px', borderRadius: '10px', marginBottom: '20px' }}>
                                     <h3 style={{ margin: '0 0 10px 0', fontSize: '14px' }}>Invitations en attente</h3>
@@ -395,7 +345,6 @@
                                 </div>
                             )}
 
-                            {/* Liste des membres */}
                             <div style={{ backgroundColor: 'white', padding: '15px', borderRadius: '10px' }}>
                                 <h3 style={{ margin: '0 0 15px 0', fontSize: '14px' }}>Membres</h3>
                                 {infosGroupe.membres.map(m => {
@@ -420,10 +369,36 @@
                                     );
                                 })}
                             </div>
+                            
+                            {/* Bouton pour quitter le groupe */}
+                            {infosGroupe.mon_role !== 'createur' && (
+                                <button 
+                                    onClick={async () => {
+                                        if (window.confirm("Êtes-vous sûr de vouloir quitter ce groupe ?")) {
+                                            try {
+                                                const res = await fetch('/ConnectHub/connecthub-backend/groupe_action.php', {
+                                                    method: 'POST',
+                                                    headers: { 'Content-Type': 'application/json' },
+                                                    body: JSON.stringify({ action: 'quitter', id_user: id_user, id_groupe: chatActif.id })
+                                                });
+                                                const data = await res.json();
+                                                if (data.success) {
+                                                    setChatActif(null);
+                                                    chargerConversations();
+                                                } else {
+                                                    alert(data.message);
+                                                }
+                                            } catch(e) { alert("Erreur réseau"); }
+                                        }
+                                    }}
+                                    style={{ width: '100%', padding: '12px', backgroundColor: '#f59e0b', color: '#854d0e', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer', marginTop: '20px' }}
+                                >
+                                    Quitter le groupe
+                                </button>
+                            )}
 
-                            {/* Suppression du groupe */}
                             {infosGroupe.mon_role === 'admin' && (
-                                <button onClick={handleSupprimerGroupe} style={{ width: '100%', padding: '12px', backgroundColor: '#fee2e2', color: '#b91c1c', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer', marginTop: '20px' }}>
+                                <button onClick={handleSupprimerGroupe} style={{ width: '100%', padding: '12px', backgroundColor: '#fee2e2', color: '#b91c1c', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer', marginTop: '10px' }}>
                                     Supprimer le groupe définitivement
                                 </button>
                             )}
@@ -451,6 +426,8 @@
                             </div>
                         </>
                     )}
+                    
+                    {/* Intégration de la navigation */}
                     {composantNavigationBas}
                 </div>
             );
