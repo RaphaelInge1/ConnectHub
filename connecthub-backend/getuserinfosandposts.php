@@ -54,3 +54,31 @@ try {
     ]);
 }
 ?>
+
+<!-- pour les publications
+SELECT
+    p.id_post,
+    p.contenu,
+    p.type_media,
+    p.url_fichier,
+    p.date_publication,
+
+    u.pseudo,
+    u.profile_picture,
+
+    (
+        SELECT COUNT(*)
+        FROM Interaction i
+        WHERE i.id_post = p.id_post
+        AND i.type = 'like'
+    ) as likes
+
+FROM Publication p
+
+JOIN Utilisateur u
+ON p.id_user = u.id_user
+
+WHERE p.id_user = ?
+
+ORDER BY p.date_publication DESC
+-->
