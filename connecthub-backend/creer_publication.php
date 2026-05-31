@@ -9,7 +9,7 @@ if (empty($_POST) && empty($_FILES) && isset($_SERVER['CONTENT_LENGTH']) && $_SE
     exit;
 }
 
-$contenu = isset($_POST['contenu']) ? htmlspecialchars(strip_tags($_POST['contenu'])) : '';
+$contenu = isset($_POST['contenu']) ? trim(strip_tags($_POST['contenu'])) : '';
 $id_user = isset($_POST['id_user']) ? intval($_POST['id_user']) : 0;
 
 if (!$id_user) { echo json_encode(["success" => false, "message" => "Utilisateur non identifié."]); exit; }
