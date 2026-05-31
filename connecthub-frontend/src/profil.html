@@ -13,7 +13,7 @@
     <div id="root"></div>
 
     <script type="text/babel">
-        function PostCardProfil({ post, monId, cEstMoi, handleSupprimer, handleSignaler }) {
+        function PostCardProfil({ post, monId, cEstMoi, handleSupprimer, handleSignaler, mesHashtags, handleHashtagAbo }) {
             const [imgIndex, setImgIndex] = React.useState(0);
 
             let images = [];
@@ -35,6 +35,30 @@
 
             const ouvrirEnGrand = () => { window.location.href = "post.html?id_post=" + post.id_post; };
 
+            // NOUVEAU : LA FONCTION POUR COLORIER LES HASHTAGS DANS LE PROFIL
+            const renderTexteAvecHashtags = (texte) => {
+                return texte.split(/(#[a-zA-Z0-9_]+)/g).map((part, idx) => {
+                    if (part.startsWith('#')) {
+                        const mot = part.substring(1); 
+                        const estSuivi = mesHashtags.includes(mot.toLowerCase());
+                        
+                        return (
+                            <span key={idx} 
+                                  onClick={(e) => { e.stopPropagation(); handleHashtagAbo(mot); }}
+                                  style={{ 
+                                      color: estSuivi ? '#1e40af' : '#3b82f6', 
+                                      backgroundColor: estSuivi ? '#dbeafe' : 'transparent',
+                                      padding: '2px 6px', borderRadius: '12px', fontWeight: 'bold', cursor: 'pointer',
+                                      display: 'inline-flex', alignItems: 'center', gap: '2px', border: estSuivi ? '1px solid #bfdbfe' : 'none'
+                                  }} title={estSuivi ? "Se désabonner" : "S'abonner à ce hashtag"}>
+                                {part} <span style={{fontSize: '10px'}}>{estSuivi ? '✓' : '+'}</span>
+                            </span>
+                        );
+                    }
+                    return part;
+                });
+            };
+
             return (
                 <article className="post" style={{ marginBottom: '15px', backgroundColor: 'white', borderRadius: '10px', padding: '15px', border: '1px solid #eee' }}>
                     <div className="post-header" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
@@ -51,9 +75,9 @@
                     </div>
                     
                     <div onClick={ouvrirEnGrand} style={{ cursor: 'pointer' }}>
-                        <div className="post-content"><p style={{ margin: 0, fontSize: '14px', whiteSpace: 'pre-wrap' }}>{post.contenu}</p></div>
+                        {/* ON UTILISE LE RENDU AVEC HASHTAGS ICI */}
+                        <div className="post-content"><p style={{ margin: 0, fontSize: '14px', whiteSpace: 'pre-wrap', lineHeight: '1.5' }}>{renderTexteAvecHashtags(post.contenu)}</p></div>
                         
-                        {/* SÉCURITÉ : Ne s'affiche que si l'URL de l'image n'est pas vide */}
                         {images.length > 0 && images[imgIndex] && images[imgIndex].url_fichier && (
                             <div style={{ position: 'relative', marginTop: '12px', marginBottom: '12px', backgroundColor: '#f1f5f9', borderRadius: '8px', overflow: 'hidden', display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '150px' }}>
                                 {images[imgIndex].url_fichier.match(/\.(mp4)$/i) ? (
@@ -144,7 +168,7 @@
             const chargerProfil = async () => {
                 if (!targetId) return window.location.href = "connexion.html";
                 try {
-const resProfil = await fetch("../../connecthub-backend/getuserinfosandposts.php?id_user=" + targetId + "&id_visiteur=" + monId);
+                    const resProfil = await fetch("../../connecthub-backend/getuserinfosandposts.php?id_user=" + targetId + "&id_visiteur=" + monId);
                     const dataProfil = await resProfil.json();
                     
                     if (dataProfil.user) { 
@@ -197,6 +221,17 @@ const resProfil = await fetch("../../connecthub-backend/getuserinfosandposts.php
                 } catch(e) {}
             };
 
+            // NOUVEAU : Fonction pour cliquer sur un hashtag depuis le profil
+            const handleHashtagAbo = async (hashtagStr) => {
+                try {
+                    await fetch('../../connecthub-backend/gerer_abonnement.php', { 
+                        method: 'POST', headers: { 'Content-Type': 'application/json' }, 
+                        body: JSON.stringify({ id_suiveur: monId, hashtag: hashtagStr }) 
+                    });
+                    chargerProfil(); 
+                } catch (error) {}
+            };
+
             const compteProtege = user && (user.est_prive == 1);
             const accesAutorise = cEstMoi || !compteProtege || statutAbo === 'valide';
 
@@ -214,14 +249,13 @@ const resProfil = await fetch("../../connecthub-backend/getuserinfosandposts.php
                                 {notifsCloche > 0 && <span style={{ position: 'absolute', top: '-5px', right: '-8px', backgroundColor: '#dc2626', color: 'white', fontSize: '10px', fontWeight: 'bold', borderRadius: '50%', width: '16px', height: '16px', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>{notifsCloche}</span>}
                             </div>
                             
-                            {/* LE BOUTON BLOQUER / PARAMÈTRES */}
                             {cEstMoi ? (
                                 <button onClick={() => window.location.href="parametres.html"} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>⚙️</button>
                             ) : (
                                 <button onClick={async () => {
                                     if(window.confirm("Bloquer cet utilisateur ? Il ne verra plus vos posts.")) {
                                         await fetch('../../connecthub-backend/gerer_blocage.php', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ action: 'bloquer', id_bloqueur: monId, id_bloque: targetId }) });
-                                        window.location.href = "home.html"; // On le redirige vers l'accueil
+                                        window.location.href = "home.html";
                                     }
                                 }} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer', color: '#dc2626' }} title="Bloquer">🚫</button>
                             )}
@@ -300,7 +334,6 @@ const resProfil = await fetch("../../connecthub-backend/getuserinfosandposts.php
                                                     </div>
                                                 ))}
 
-                                                {/* NOUVEAU : AFFICHAGE DES HASHTAGS SUIVIS */}
                                                 <h3 style={{ fontSize: '14px', marginBottom: '10px', marginTop: '20px' }}>Hashtags suivis</h3>
                                                 {mesAbonnements.hashtags.length === 0 ? <p style={{ fontSize: '13px', color: '#888' }}>Aucun hashtag suivi.</p> : mesAbonnements.hashtags.map((h, idx) => (
                                                     <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', padding: '10px', backgroundColor: 'white', border: '1px solid #eee', borderRadius: '8px', marginBottom: '8px', alignItems: 'center' }}>
@@ -317,6 +350,8 @@ const resProfil = await fetch("../../connecthub-backend/getuserinfosandposts.php
                                                     <PostCardProfil 
                                                         key={post.id_post} post={post} monId={monId} 
                                                         cEstMoi={cEstMoi} handleSupprimer={handleSupprimer} handleSignaler={handleSignaler} 
+                                                        mesHashtags={mesAbonnements.hashtags ? mesAbonnements.hashtags.map(h => h.toLowerCase()) : []}
+                                                        handleHashtagAbo={handleHashtagAbo}
                                                     />
                                                 ))
                                             )

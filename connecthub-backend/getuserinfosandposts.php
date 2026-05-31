@@ -9,7 +9,7 @@ require_once 'db_config.php';
 if (isset($_GET['id_user'])) {
     try {
         $userId = $_GET['id_user'];
-        $id_visiteur = $_GET['id_visiteur'] ?? 0; // NOUVEAU : Qui regarde le profil ?
+        $id_visiteur = $_GET['id_visiteur'] ?? 0; // SÉCURITÉ : Qui regarde le profil ?
 
         // SÉCURITÉ ANTI-BLOQUÉS : On empêche l'accès si l'un a bloqué l'autre
         if ($id_visiteur > 0 && $id_visiteur != $userId) {

@@ -13,7 +13,7 @@
     <div id="root"></div>
 
     <script type="text/babel">
-        function PostCard({ post, userID, ongletActif, savedIds, myLikes, mesHashtags, handleAbonnement, handleHashtagAbo, handleSupprimer, handleSignaler, handleLike, ouvrirCommentaires, handleEnregistrerClick }) {
+        function PostCard({ post, userID, ongletActif, savedIds, myLikes, mesHashtags, handleAbonnement, handleHashtagAbo, handleSupprimer, ouvrirModalSignaler, handleLike, ouvrirCommentaires, handleEnregistrerClick }) {
             const [imgIndex, setImgIndex] = React.useState(0);
 
             const isSaved = savedIds.includes(Number(post.id_post));
@@ -83,7 +83,8 @@
                             {cEstMoi ? (
                                 <button onClick={() => handleSupprimer(post.id_post)} style={{ background: 'none', border: 'none', color: '#dc2626', cursor: 'pointer', fontSize: '16px' }} title="Supprimer">🗑️</button>
                             ) : (
-                                <button onClick={() => handleSignaler(post.id_post)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '16px' }} title="Signaler ce post">🚨</button>
+                                // NOUVEAU : OUVRE LA MODALE AU LIEU DU PROMPT GOOGLE
+                                <button onClick={() => ouvrirModalSignaler(post.id_post)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '16px' }} title="Signaler ce post">🚨</button>
                             )}
                         </div>
                     </div>
@@ -164,8 +165,9 @@
             const [notifsAdmin, setNotifsAdmin] = React.useState(0);
             
             const [ongletActif, setOngletActif] = React.useState("abonnements"); 
-            const [filtreGlobal, setFiltreGlobal] = React.useState("tous"); // NOUVEAU : Filtre pour le Fil Global
+            const [filtreGlobal, setFiltreGlobal] = React.useState("tous"); 
             
+            // ÉTATS DE MODALES
             const [postCommentaireId, setPostCommentaireId] = React.useState(null);
             const [listeCommentaires, setListeCommentaires] = React.useState([]);
             const [nouveauCommentaire, setNouveauCommentaire] = React.useState("");
@@ -174,6 +176,11 @@
             const [dossiers, setDossiers] = React.useState([]);
             const [postASauvegarder, setPostASauvegarder] = React.useState(null);
             const [nouveauDossierModale, setNouveauDossierModale] = React.useState("");
+
+            // NOUVEAUX ÉTATS POUR LE SIGNALEMENT
+            const [postASignaler, setPostASignaler] = React.useState(null);
+            const [motifSignalement, setMotifSignalement] = React.useState("");
+            const [autreMotif, setAutreMotif] = React.useState("");
 
             const lastScrollYRef = React.useRef(0);
             const [isHeaderVisible, setIsHeaderVisible] = React.useState(true);
@@ -299,13 +306,47 @@
                 } catch (error) {}
             };
 
-            const handleSignaler = async (id_post) => {
-                const motif = prompt("Motif du signalement :");
-                if(!motif) return;
+            // NOUVEAU : OUVERTURE DE LA MODALE DE SIGNALEMENT
+            const ouvrirModalSignaler = (id_post) => {
+                setPostASignaler(id_post);
+                setMotifSignalement("");
+                setAutreMotif("");
+            };
+
+            // NOUVEAU : ENVOI DU SIGNALEMENT DEPUIS LA MODALE
+            const envoyerSignalement = async (e) => {
+                e.preventDefault();
+                let motifFinal = motifSignalement;
+                
+                if (motifSignalement === "Autre") {
+                    if (!autreMotif.trim()) {
+                        alert("Veuillez préciser le motif de votre signalement.");
+                        return;
+                    }
+                    motifFinal = autreMotif.trim();
+                }
+
+                if (!motifFinal) {
+                    alert("Veuillez choisir un motif de signalement.");
+                    return;
+                }
+
                 try {
-                    const res = await fetch('../../connecthub-backend/signaler_publication.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_post: id_post, id_signaleur: userID, motif: motif }) });
-                    if ((await res.json()).success) alert("Signalement envoyé.");
-                } catch(e) {}
+                    const res = await fetch('../../connecthub-backend/signaler_publication.php', { 
+                        method: 'POST', 
+                        headers: { 'Content-Type': 'application/json' }, 
+                        body: JSON.stringify({ id_post: postASignaler, id_signaleur: userID, motif: motifFinal }) 
+                    });
+                    const data = await res.json();
+                    if (data.success) {
+                        alert("Signalement bien envoyé à l'administration.");
+                        setPostASignaler(null);
+                    } else {
+                        alert("Erreur lors de l'envoi : " + data.message);
+                    }
+                } catch(e) {
+                    alert("Erreur réseau.");
+                }
             };
 
             const handleLike = async (id_post) => {
@@ -349,17 +390,14 @@
                 window.location.href = "connexion.html";
             };
 
-            // LOGIQUE DE SÉPARATION DES HASHTAGS POUR LE FIL GLOBAL
             let postsFiltres = [];
             let autresPosts = [];
 
             if (ongletActif === "public") {
                 if (filtreGlobal === 'tous') {
-                    // Les posts qui matchent au moins un de mes hashtags sont affichés en haut
                     postsFiltres = publications.filter(p => p.match_mes_hashtags);
                     autresPosts = publications.filter(p => !p.match_mes_hashtags);
                 } else {
-                    // Si on a cliqué sur UN SEUL hashtag précis dans le menu déroulant
                     postsFiltres = publications.filter(p => p.hashtags_trouves && p.hashtags_trouves.includes(filtreGlobal));
                 }
             }
@@ -398,7 +436,6 @@
                         <button className={`tab ${ongletActif === "public" ? "active" : ""}`} onClick={() => setOngletActif("public")}>🌍 Fil Global (Découvrir)</button>
                     </nav>
 
-                    {/* MENU DE FILTRAGE DES HASHTAGS DANS LE FIL GLOBAL */}
                     {ongletActif === "public" && mesHashtags.length > 0 && (
                         <div style={{ display: 'flex', gap: '10px', overflowX: 'auto', padding: '10px 15px', backgroundColor: 'white', borderBottom: '1px solid #eee', scrollbarWidth: 'none' }}>
                             <button onClick={() => setFiltreGlobal('tous')} style={{ padding: '6px 15px', borderRadius: '15px', border: 'none', backgroundColor: filtreGlobal === 'tous' ? '#1e293b' : '#f1f5f9', color: filtreGlobal === 'tous' ? 'white' : '#475569', fontWeight: 'bold', fontSize: '13px', whiteSpace: 'nowrap', cursor: 'pointer' }}>
@@ -431,13 +468,12 @@
                                         key={post.id_post} post={post} userID={userID} ongletActif={ongletActif} 
                                         savedIds={savedIds} myLikes={myLikes} mesHashtags={mesHashtags} 
                                         handleAbonnement={handleAbonnement} handleHashtagAbo={handleHashtagAbo}
-                                        handleSupprimer={handleSupprimer} handleSignaler={handleSignaler} 
+                                        handleSupprimer={handleSupprimer} ouvrirModalSignaler={ouvrirModalSignaler} 
                                         handleLike={handleLike} ouvrirCommentaires={ouvrirCommentaires} handleEnregistrerClick={handleEnregistrerClick} 
                                     />
                                 ))
                             )
                         ) : (
-                            /* AFFICHAGE DU FIL GLOBAL SÉPARÉ EN DEUX (MES HASHTAGS D'ABORD) */
                             <>
                                 {postsFiltres.length === 0 && filtreGlobal !== 'tous' && (
                                     <p style={{ textAlign: 'center', color: '#888', marginTop: '20px' }}>Aucune publication pour le hashtag #{filtreGlobal}.</p>
@@ -448,7 +484,7 @@
                                         key={post.id_post} post={post} userID={userID} ongletActif={ongletActif} 
                                         savedIds={savedIds} myLikes={myLikes} mesHashtags={mesHashtags} 
                                         handleAbonnement={handleAbonnement} handleHashtagAbo={handleHashtagAbo}
-                                        handleSupprimer={handleSupprimer} handleSignaler={handleSignaler} 
+                                        handleSupprimer={handleSupprimer} ouvrirModalSignaler={ouvrirModalSignaler} 
                                         handleLike={handleLike} ouvrirCommentaires={ouvrirCommentaires} handleEnregistrerClick={handleEnregistrerClick} 
                                     />
                                 ))}
@@ -467,7 +503,7 @@
                                                 key={post.id_post} post={post} userID={userID} ongletActif={ongletActif} 
                                                 savedIds={savedIds} myLikes={myLikes} mesHashtags={mesHashtags} 
                                                 handleAbonnement={handleAbonnement} handleHashtagAbo={handleHashtagAbo}
-                                                handleSupprimer={handleSupprimer} handleSignaler={handleSignaler} 
+                                                handleSupprimer={handleSupprimer} ouvrirModalSignaler={ouvrirModalSignaler} 
                                                 handleLike={handleLike} ouvrirCommentaires={ouvrirCommentaires} handleEnregistrerClick={handleEnregistrerClick} 
                                             />
                                         ))}
@@ -477,6 +513,7 @@
                         )}
                     </main>
 
+                    {/* MODALE D'ENREGISTREMENT DOSSIER */}
                     {postASauvegarder && (
                         <div className="modal-overlay" onClick={() => setPostASauvegarder(null)}>
                             <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxHeight: '80vh', display: 'flex', flexDirection: 'column' }}>
@@ -500,6 +537,7 @@
                         </div>
                     )}
 
+                    {/* MODALE DES COMMENTAIRES */}
                     {postCommentaireId && (
                         <div className="modal-overlay" onClick={() => setPostCommentaireId(null)}>
                             <div className="modal-content" onClick={e => e.stopPropagation()} style={{ height: '70vh', display: 'flex', flexDirection: 'column' }}>
@@ -523,6 +561,55 @@
                                 <form onSubmit={envoyerCommentaire} style={{ display: 'flex', gap: '10px' }}>
                                     <input type="text" placeholder="Votre commentaire..." value={nouveauCommentaire} onChange={e => setNouveauCommentaire(e.target.value)} required style={{ flex: 1, padding: '10px', borderRadius: '20px', border: '1px solid #ccc' }} />
                                     <button type="submit" style={{ backgroundColor: '#2563eb', color: 'white', border: 'none', padding: '10px 20px', borderRadius: '20px', fontWeight: 'bold' }}>Envoyer</button>
+                                </form>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* NOUVELLE MODALE DE SIGNALEMENT */}
+                    {postASignaler && (
+                        <div className="modal-overlay" onClick={() => setPostASignaler(null)}>
+                            <div className="modal-content" onClick={e => e.stopPropagation()} style={{ padding: '25px', borderRadius: '16px' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #eee', paddingBottom: '15px', marginBottom: '15px' }}>
+                                    <h3 style={{ margin: 0, color: '#dc2626', display: 'flex', alignItems: 'center', gap: '8px' }}>🚨 Signaler la publication</h3>
+                                    <button onClick={() => setPostASignaler(null)} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer', color: '#64748b' }}>✖</button>
+                                </div>
+                                
+                                <form onSubmit={envoyerSignalement}>
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '20px' }}>
+                                        <label style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px', backgroundColor: '#f8f9fa', borderRadius: '8px', cursor: 'pointer' }}>
+                                            <input type="radio" name="motif" value="Contenu inapproprié ou offensant" checked={motifSignalement === "Contenu inapproprié ou offensant"} onChange={(e) => setMotifSignalement(e.target.value)} style={{ transform: 'scale(1.2)' }} />
+                                            <span>Contenu inapproprié ou offensant</span>
+                                        </label>
+                                        
+                                        <label style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px', backgroundColor: '#f8f9fa', borderRadius: '8px', cursor: 'pointer' }}>
+                                            <input type="radio" name="motif" value="Spam ou arnaque" checked={motifSignalement === "Spam ou arnaque"} onChange={(e) => setMotifSignalement(e.target.value)} style={{ transform: 'scale(1.2)' }} />
+                                            <span>Spam ou publicité</span>
+                                        </label>
+                                        
+                                        <label style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px', backgroundColor: '#f8f9fa', borderRadius: '8px', cursor: 'pointer' }}>
+                                            <input type="radio" name="motif" value="Fausse information ou Plagiat" checked={motifSignalement === "Fausse information ou Plagiat"} onChange={(e) => setMotifSignalement(e.target.value)} style={{ transform: 'scale(1.2)' }} />
+                                            <span>Fausse information / Plagiat</span>
+                                        </label>
+
+                                        <label style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px', backgroundColor: '#f8f9fa', borderRadius: '8px', cursor: 'pointer' }}>
+                                            <input type="radio" name="motif" value="Autre" checked={motifSignalement === "Autre"} onChange={(e) => setMotifSignalement(e.target.value)} style={{ transform: 'scale(1.2)' }} />
+                                            <span>Autre raison</span>
+                                        </label>
+                                    </div>
+
+                                    {motifSignalement === "Autre" && (
+                                        <textarea 
+                                            placeholder="Veuillez préciser la raison de votre signalement..."
+                                            value={autreMotif}
+                                            onChange={(e) => setAutreMotif(e.target.value)}
+                                            style={{ width: '100%', padding: '12px', border: '1px solid #ccc', borderRadius: '8px', marginBottom: '20px', minHeight: '80px', fontFamily: 'inherit' }}
+                                        />
+                                    )}
+
+                                    <button type="submit" style={{ width: '100%', padding: '12px', backgroundColor: '#dc2626', color: 'white', border: 'none', borderRadius: '8px', fontWeight: 'bold', fontSize: '15px', cursor: 'pointer' }}>
+                                        Envoyer le signalement
+                                    </button>
                                 </form>
                             </div>
                         </div>

@@ -1,72 +1,51 @@
 <?php
-// Fichier : connecthub-backend/getuserinfosandposts.php
-
 header("Access-Control-Allow-Origin: *");
-header("Access-Control-Allow-Headers: Content-Type");
 header("Content-Type: application/json; charset=UTF-8");
 require_once 'db_config.php';
+$data = json_decode(file_get_contents("php://input"));
 
-if (isset($_GET['id_user'])) {
-    try {
-        $userId = $_GET['id_user'];
+$recherche = $data->recherche ?? '';
+$id_user = $data->id_user ?? 0;
 
-        // 1. Récupération de l'utilisateur
-        $stmt = $pdo->prepare("SELECT id_user, pseudo, email, mot_de_passe, role, est_premium, date_inscription, bio, profile_picture, universite, est_prive, grade_certification FROM Utilisateur WHERE id_user = ?");
-        $stmt->execute([$userId]);
-        $user = $stmt->fetch(PDO::FETCH_ASSOC);
+try {
+    // 1. RECHERCHE UTILISATEURS (AVEC LE FILTRE ANTI-BLOCAGE)
+    $queryUsers = "SELECT id_user, pseudo, profile_picture, est_prive, universite 
+                   FROM Utilisateur 
+                   WHERE pseudo LIKE :recherche 
+                   AND id_user != :id_user
+                   AND id_user NOT IN (SELECT id_bloque FROM Utilisateur_Bloque WHERE id_bloqueur = :id_user)
+                   AND id_user NOT IN (SELECT id_bloqueur FROM Utilisateur_Bloque WHERE id_bloque = :id_user)
+                   LIMIT 20";
+    $stmtUsers = $pdo->prepare($queryUsers);
+    $stmtUsers->execute(['recherche' => "%$recherche%", 'id_user' => $id_user]);
+    $utilisateurs = $stmtUsers->fetchAll(PDO::FETCH_ASSOC);
 
-        if (!$user) {
-            echo json_encode(["error" => "Utilisateur introuvable."]);
-            exit;
-        }
-
-        // 2. RÉSOLUTION DU BUG FANTÔME : On liste les vrais abonnés et abonnements, puis on les compte
-        $stmtListAbonnes = $pdo->prepare("SELECT u.id_user, u.pseudo, u.profile_picture FROM Abonnement_User a JOIN Utilisateur u ON a.id_suiveur = u.id_user WHERE a.id_suivi = ?");
-        $stmtListAbonnes->execute([$userId]);
-        $liste_abonnes = $stmtListAbonnes->fetchAll(PDO::FETCH_ASSOC);
-        $user['nb_abonnes'] = count($liste_abonnes); // Le compte est 100% réel
-
-        $stmtListAbos = $pdo->prepare("SELECT u.id_user, u.pseudo, u.profile_picture FROM Abonnement_User a JOIN Utilisateur u ON a.id_suivi = u.id_user WHERE a.id_suiveur = ?");
-        $stmtListAbos->execute([$userId]);
-        $liste_abonnements = $stmtListAbos->fetchAll(PDO::FETCH_ASSOC);
-        $user['nb_abonnements'] = count($liste_abonnements); // Le compte est 100% réel
-
-        // 3. Récupération des publications
-        $stmtPosts = $pdo->prepare("
-            SELECT p.id_post, p.contenu, p.date_publication, p.id_user, p.id_fil,
-                   (SELECT COUNT(*) FROM Interaction WHERE id_post = p.id_post AND type_interaction = 'like') AS nb_likes,
-                   (SELECT COUNT(*) FROM Interaction WHERE id_post = p.id_post AND type_interaction = 'commentaire') AS nb_commentaires
-            FROM Publication p
-            WHERE p.id_user = ?
-            ORDER BY p.date_publication DESC
-        ");
-        $stmtPosts->execute([$userId]);
-        $posts = $stmtPosts->fetchAll(PDO::FETCH_ASSOC);
-
-        // 4. Médias
-        if (count($posts) > 0) {
-            $postIds = array_column($posts, 'id_post');
-            $placeholders = implode(',', array_fill(0, count($postIds), '?'));
-            $stmtMedia = $pdo->prepare("SELECT * FROM Media_Publication WHERE id_post IN ($placeholders)");
-            $stmtMedia->execute($postIds);
-            $allMedias = $stmtMedia->fetchAll(PDO::FETCH_ASSOC);
-            
-            $mediasByPost = [];
-            foreach($allMedias as $m) { $mediasByPost[$m['id_post']][] = $m; }
-            foreach($posts as &$p) { $p['medias'] = $mediasByPost[$p['id_post']] ?? []; }
-        }
-
-        echo json_encode([
-            "user" => $user,
-            "posts" => $posts,
-            "liste_abonnes" => $liste_abonnes,
-            "liste_abonnements" => $liste_abonnements
-        ]);
-
-    } catch(PDOException $e) {
-        echo json_encode(["error" => "Erreur SQL : " . $e->getMessage()]);
+    // 2. RECHERCHE HASHTAGS
+    $hashtags = [];
+    if (!empty($recherche)) {
+        $hashtags[] = ["hashtag" => str_replace('#', '', $recherche)];
     }
-} else {
-    echo json_encode(["error" => "ID utilisateur manquant."]);
+
+    // 3. RECUPERER LES STATUTS D'ABONNEMENTS (Pour que les boutons React affichent "Abonné" / "S'abonner")
+    $mes_abos_users = [];
+    $stmtAbos = $pdo->prepare("SELECT id_suivi, statut FROM Abonnement_User WHERE id_suiveur = ?");
+    $stmtAbos->execute([$id_user]);
+    while($row = $stmtAbos->fetch(PDO::FETCH_ASSOC)) {
+        $mes_abos_users[$row['id_suivi']] = $row['statut'];
+    }
+
+    $stmtAbosHash = $pdo->prepare("SELECT hashtag FROM Abonnement_Hashtag WHERE id_user = ?");
+    $stmtAbosHash->execute([$id_user]);
+    $mes_abos_hash = $stmtAbosHash->fetchAll(PDO::FETCH_COLUMN);
+
+    echo json_encode([
+        "success" => true,
+        "utilisateurs" => $utilisateurs,
+        "hashtags" => $hashtags,
+        "mes_abos_users" => $mes_abos_users,
+        "mes_abos_hash" => $mes_abos_hash
+    ]);
+} catch(PDOException $e) {
+    echo json_encode(["success" => false, "message" => $e->getMessage()]);
 }
 ?>
