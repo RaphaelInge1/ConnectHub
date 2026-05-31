@@ -4,11 +4,19 @@ header("Content-Type: application/json; charset=UTF-8");
 require_once 'db_config.php';
 
 try {
-    // On compte le nombre de demandes en attente
-    $stmt = $pdo->query("SELECT COUNT(*) FROM Demande_Certification WHERE statut = 'attente'");
-    $count = $stmt->fetchColumn();
+    // 1. On compte les demandes de certification
+    $stmtCertif = $pdo->query("SELECT COUNT(*) FROM Demande_Certification WHERE statut = 'attente'");
+    $countCertif = $stmtCertif->fetchColumn();
     
-    echo json_encode(["success" => true, "demandes_en_attente" => $count]);
+    // 2. On compte les signalements
+    $stmtSig = $pdo->query("SELECT COUNT(*) FROM Signalement WHERE statut = 'en_attente'");
+    $countSig = $stmtSig->fetchColumn();
+    
+    // La pastille rouge affichera le total des deux !
+    echo json_encode([
+        "success" => true, 
+        "demandes_en_attente" => ($countCertif + $countSig)
+    ]);
 } catch(PDOException $e) { 
     echo json_encode(["success" => false]); 
 }

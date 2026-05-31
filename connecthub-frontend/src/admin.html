@@ -17,12 +17,11 @@
             const role = localStorage.getItem("userRole");
             if (role !== "admin") { window.location.href = "home.html"; return null; }
 
-            // Trois onglets : signalements, certifications, et la liste des certifies
             const [ongletActif, setOngletActif] = React.useState("signalements");
             
             const [signalements, setSignalements] = React.useState([]);
             const [demandesCertif, setDemandesCertif] = React.useState([]);
-            const [certifies, setCertifies] = React.useState([]); // NOUVEAU
+            const [certifies, setCertifies] = React.useState([]); 
 
             const chargerDonnees = async () => {
                 if (ongletActif === "signalements") {
@@ -48,7 +47,6 @@
 
             React.useEffect(() => { chargerDonnees(); }, [ongletActif]);
 
-            // NOUVEAU : Action de blocage temporel qui protège le pseudo et le mail
             const handleActionSignalement = async (sig, action) => {
                 let payload = { action: action, id_signalement: sig.id_signalement, id_post: sig.id_post, id_auteur: sig.id_auteur };
 
@@ -85,7 +83,6 @@
                 } catch(e) {}
             };
 
-            // NOUVEAU : Modification des droits des personnes déjà certifiées
             const handleModifierCertifMembre = async (id_user, nouveau_grade) => {
                 const msg = nouveau_grade === null ? "Retirer complètement la certification de ce membre ?" : "Rétrograder ce membre au rang de Passionné ?";
                 if (!window.confirm(msg)) return;
@@ -119,10 +116,11 @@
                                     <div key={sig.id_signalement} style={{ padding: '15px', backgroundColor: 'white', borderRadius: '12px', marginBottom: '15px', border: '2px solid #fee2e2' }}>
                                         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
                                             <span style={{ color: '#dc2626', fontWeight: 'bold' }}>Motif : {sig.motif}</span>
-                                            <span style={{ fontSize: '12px', color: '#888' }}>Par @{sig.signaleur_pseudo}</span>
+                                            {/* CORRECTION DES VARIABLES DU BACKEND */}
+                                            <span style={{ fontSize: '12px', color: '#888' }}>Par @{sig.signaleur}</span>
                                         </div>
                                         <div style={{ backgroundColor: '#f1f5f9', padding: '10px', borderRadius: '8px', marginBottom: '15px' }}>
-                                            <p style={{ margin: '0 0 5px 0', fontWeight: 'bold' }}>Auteur : @{sig.auteur_pseudo}</p>
+                                            <p style={{ margin: '0 0 5px 0', fontWeight: 'bold' }}>Auteur : @{sig.auteur}</p>
                                             <p style={{ margin: 0, fontSize: '14px', whiteSpace: 'pre-wrap' }}>"{sig.contenu}"</p>
                                         </div>
                                         <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
@@ -147,6 +145,7 @@
                                             <p style={{ margin: 0, fontSize: '14px', whiteSpace: 'pre-wrap' }}>{demande.message || "Aucun message."}</p>
                                         </div>
                                         {demande.document_url && (
+                                            /* CORRECTION DU LIEN POUR LE JUSTIFICATIF */
                                             <a href={`/ConnectHub/${demande.document_url}`} target="_blank" rel="noreferrer" style={{ display: 'block', marginBottom: '15px', color: '#2563eb', fontWeight: 'bold', textDecoration: 'none', fontSize: '14px' }}>📄 Voir le justificatif</a>
                                         )}
                                         <div style={{ display: 'flex', gap: '10px' }}>
@@ -158,7 +157,6 @@
                             )
                         )}
 
-                        {/* --- NOUVELLE VUE : LISTE DES MEMBRES ACTUELLEMENT CERTIFIÉS --- */}
                         {ongletActif === "certifies" && (
                             certifies.length === 0 ? <p style={{ textAlign: 'center', color: '#888', marginTop: '40px' }}>Aucun membre certifié pour le moment.</p> : (
                                 certifies.map(c => (

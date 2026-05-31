@@ -16,11 +16,13 @@ if (!empty($_FILES['diplome']) && $_FILES['diplome']['error'] == UPLOAD_ERR_OK) 
     $fileExtension = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
     $newFileName = md5(time() . $fileName) . '_diplome.' . $fileExtension;
 
+    // Le dossier physique où le PHP doit enregistrer le fichier (il doit bien remonter d'un cran)
     $uploadFileDir = '../uploads_diplomes/';
     if (!is_dir($uploadFileDir)) mkdir($uploadFileDir, 0755, true);
     
     if (move_uploaded_file($fileTmpPath, $uploadFileDir . $newFileName)) {
-        $document_url = '../uploads_diplomes/' . $newFileName;
+        // CORRECTION ICI : On sauvegarde dans la DB le chemin PROPRE sans le "../"
+        $document_url = 'uploads_diplomes/' . $newFileName;
     }
 }
 
@@ -28,18 +30,23 @@ if ($id_user && $type_certif) {
     try {
         $stmt = $pdo->prepare("INSERT INTO Demande_Certification (id_user, type_certif, document_url, message) VALUES (?, ?, ?, ?)");
         $stmt->execute([$id_user, $type_certif, $document_url, $message]);
-        echo json_encode(["success" => true]);
-        // NOTIFICATION GÉNÉRALE AUX ADMINS ---
+        
+        // NOTIFICATION GÉNÉRALE AUX ADMINS
         $stmtAdmins = $pdo->query("SELECT id_user FROM Utilisateur WHERE role = 'admin'");
         $admins = $stmtAdmins->fetchAll(PDO::FETCH_COLUMN);
 
         if (count($admins) > 0) {
-            // Pas besoin d'id_post pour une certification
             $insertNotif = $pdo->prepare("INSERT INTO Notification (id_user, id_acteur, type_notif) VALUES (?, ?, 'certification')");
             foreach ($admins as $admin_id) {
                 $insertNotif->execute([$admin_id, $id_user]);
             }
         }
-    } catch(PDOException $e) { echo json_encode(["success" => false, "message" => $e->getMessage()]); }
+        
+        echo json_encode(["success" => true]);
+    } catch(PDOException $e) { 
+        echo json_encode(["success" => false, "message" => $e->getMessage()]); 
+    }
+} else {
+    echo json_encode(["success" => false, "message" => "Données manquantes."]);
 }
 ?>
