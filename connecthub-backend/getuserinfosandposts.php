@@ -55,7 +55,7 @@ if (isset($_GET['id_user'])) {
 
         // 3. Récupération des publications
         $stmtPosts = $pdo->prepare("
-            SELECT p.id_post, p.contenu, p.date_publication, p.id_user, p.id_fil,
+            SELECT p.id_post, p.contenu, p.date_publication, p.id_user, p.id_fil, p.likes_actifs, p.coms_actifs, p.est_public,
                    (SELECT COUNT(*) FROM Interaction WHERE id_post = p.id_post AND type_interaction = 'like') AS nb_likes,
                    (SELECT COUNT(*) FROM Interaction WHERE id_post = p.id_post AND type_interaction = 'commentaire') AS nb_commentaires
             FROM Publication p

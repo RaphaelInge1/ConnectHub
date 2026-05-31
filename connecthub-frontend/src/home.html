@@ -5,6 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ConnectHub - Accueil</title>
     <link rel="stylesheet" href="style.css">
+    <script>
+    if (!localStorage.getItem("userId")) {
+        window.location.replace("connexion.html");
+    }
+</script>
     <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
     <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
     <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
@@ -132,23 +137,25 @@
                     )}
 
                     <div className="post-footer">
-                        <div className="post-actions-left" style={{ display: 'flex', gap: '15px', alignItems: 'center' }}>
-                          
-                            {Number(post.likes_actifs) !== 0 ? (
-                                <button onClick={() => handleLike(post.id_post)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '18px', color: isLiked ? '#dc2626' : '#64748b', display: 'flex', alignItems: 'center' }}>
-                                    {isLiked ? '❤️' : '🤍'} <span style={{ fontSize: '14px', marginLeft: '6px', fontWeight: 'bold', color: '#333' }}>{post.nb_likes || 0}</span>
-                                </button>
-                            ) : (
-                                <span style={{ fontSize: '13px', color: '#94a3b8', display: 'flex', alignItems: 'center', cursor: 'not-allowed' }} title="Likes désactivés">🚫 Likes off</span>
-                            )}
-                            {Number(post.coms_actifs) !== 0 ? (
-                                <button onClick={() => ouvrirCommentaires(post.id_post)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '18px', color: '#64748b', display: 'flex', alignItems: 'center' }}>
-                                    💬 <span style={{ fontSize: '14px', marginLeft: '6px', fontWeight: 'bold', color: '#333' }}>{post.nb_commentaires || 0}</span>
-                                </button>
-                            ) : (
-                                <span style={{ fontSize: '13px', color: '#94a3b8', display: 'flex', alignItems: 'center', cursor: 'not-allowed' }} title="Commentaires désactivés">🚫 Coms off</span>
-                            )}
-                        </div>
+<div className="post-actions-left" style={{ display: 'flex', gap: '15px', alignItems: 'center' }}>
+    {post.likes_actifs != 0 ? (
+        <button onClick={() => handleLike(post.id_post)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '18px', color: isLiked ? '#dc2626' : '#64748b', display: 'flex', alignItems: 'center' }}>
+            {isLiked ? '❤️' : '🤍'} 
+            <span style={{ fontSize: '14px', marginLeft: '6px', fontWeight: 'bold', color: '#333' }}>{post.nb_likes || 0}</span>
+        </button>
+    ) : (
+        <span style={{ fontSize: '12px', color: '#94a3b8', fontStyle: 'italic' }}>🚫 Likes désactivés</span>
+    )}
+    
+    {post.coms_actifs != 0 ? (
+        <button onClick={() => ouvrirCommentaires(post.id_post)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '18px', color: '#64748b', display: 'flex', alignItems: 'center' }}>
+            💬 
+            <span style={{ fontSize: '14px', marginLeft: '6px', fontWeight: 'bold', color: '#333' }}>{post.nb_commentaires || 0}</span>
+        </button>
+    ) : (
+        <span style={{ fontSize: '12px', color: '#94a3b8', fontStyle: 'italic' }}>🚫 Coms désactivés</span>
+    )}
+</div>
                         <button className="action-btn" onClick={() => handleEnregistrerClick(post.id_post)} title={isSaved ? "Retirer des favoris" : "Enregistrer dans un dossier"}>
                             {isSaved ? "🚫" : "💾"}
                         </button>

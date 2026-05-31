@@ -36,7 +36,7 @@ try {
                   (SELECT COUNT(*) FROM Interaction WHERE id_post = p.id_post AND type_interaction = 'commentaire') AS nb_commentaires
                   FROM Publication p 
                   JOIN Utilisateur u ON p.id_user = u.id_user 
-                  WHERE (u.est_prive = 0 OR p.id_user = :id) " . $blockFilter . "
+                  WHERE (u.est_prive = 0 OR p.est_public = 1 OR p.id_user = :id) " . $blockFilter . "
                   ORDER BY p.date_publication DESC";
         $stmt = $pdo->prepare($query);
         $stmt->execute(['id' => $id_user]);

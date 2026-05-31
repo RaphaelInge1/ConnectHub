@@ -5,6 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Nouvelle Publication - ConnectHub</title>
     <link rel="stylesheet" href="style.css">
+    <script>
+    if (!localStorage.getItem("userId")) {
+        window.location.replace("connexion.html");
+    }
+    </script>
     <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
     <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
     <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
@@ -37,9 +42,9 @@
             }
 
             React.useEffect(() => {
+                // 1. Vérifier les notifications
                 const checkNotifs = async () => {
                     try {
-                        // CHEMIN CORRIGÉ : À LA RACINE DU BACKEND
                         const response = await fetch('../../connecthub-backend/get_notifs.php', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
@@ -51,6 +56,16 @@
                 };
                 checkNotifs();
                 const interval = setInterval(checkNotifs, 3000);
+
+                // 2. CORRECTION : Vérifier si le compte est privé pour afficher l'option
+                fetch(`../../connecthub-backend/getuserinfosandposts.php?id_user=${userID}`)
+                .then(res => res.json())
+                .then(data => {
+                    if (data.user && data.user.est_prive == 1) {
+                        setMonCompteEstPrive(true);
+                    }
+                });
+
                 return () => clearInterval(interval);
             }, [userID]);
 
@@ -96,6 +111,7 @@
                 formData.append('likes_actifs', likesActifs ? 1 : 0);
                 formData.append('coms_actifs', comsActifs ? 1 : 0);
                 formData.append('est_public', renduPublic ? 1 : 0);
+                
                 imagesSelectionnees.forEach((img) => {
                     formData.append('images[]', img);
                 });
@@ -105,7 +121,6 @@
                 });
 
                 try {
-                    // CHEMIN CORRIGÉ : À LA RACINE DU BACKEND
                     const response = await fetch('../../connecthub-backend/creer_publication.php', { method: 'POST', body: formData });
                     const data = await response.json();
                     if (data.success) {
@@ -172,12 +187,13 @@
                                 <button type="button" onClick={() => document.getElementById('input-photo').click()} style={{ flex: 1, padding: '12px', backgroundColor: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' }}>📷 Photos (Multi)</button>
                                 <button type="button" onClick={() => document.getElementById('input-fichier').click()} style={{ flex: 1, padding: '12px', backgroundColor: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' }}>📄 Documents (Multi)</button>
                             </div>
+                            
                             <div style={{ padding: '15px', backgroundColor: '#f8f9fa', borderRadius: '12px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '10px' }}>
                                 <h3 style={{ margin: 0, fontSize: '14px', color: '#333' }}>⚙️ Options de publication</h3>
-                                <label><input type="checkbox" checked={likesActifs} onChange={e => setLikesActifs(e.target.checked)} /> Autoriser les mentions "J'aime"</label>
-                                <label><input type="checkbox" checked={comsActifs} onChange={e => setComsActifs(e.target.checked)} /> Autoriser les commentaires</label>
+                                <label style={{cursor: 'pointer'}}><input type="checkbox" checked={likesActifs} onChange={e => setLikesActifs(e.target.checked)} /> Autoriser les mentions "J'aime"</label>
+                                <label style={{cursor: 'pointer'}}><input type="checkbox" checked={comsActifs} onChange={e => setComsActifs(e.target.checked)} /> Autoriser les commentaires</label>
                                 {monCompteEstPrive && (
-                                    <label style={{ color: '#b45309', backgroundColor: '#fef3c7', padding: '10px', borderRadius: '8px' }}>
+                                    <label style={{ color: '#b45309', backgroundColor: '#fef3c7', padding: '10px', borderRadius: '8px', cursor: 'pointer' }}>
                                         <input type="checkbox" checked={renduPublic} onChange={e => setRenduPublic(e.target.checked)} /> 🌍 Rendre exceptionnellement publique
                                     </label>
                                 )}
@@ -196,7 +212,7 @@
                     <nav className="bottom-nav">
                         <button type="button" className="nav-icon" onClick={() => window.location.href = "home.html"}>🏠</button>
                         <button type="button" className="nav-icon" onClick={() => window.location.href = "recherche.html"}>🔍</button>
-                        <button type="button" className="nav-add-btn" onClick={() => window.location.href = "nouvelle_publication.html"}>➕</button>
+                        <button type="button" className="nav-add-btn active-nav" onClick={() => window.location.href = "nouvelle_publication.html"}>➕</button>
                         <button type="button" className="nav-icon" onClick={() => window.location.href = "conversation.html"} style={{ position: 'relative' }}>
                             💬
                             {notifs > 0 && (

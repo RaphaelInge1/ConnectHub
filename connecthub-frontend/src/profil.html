@@ -5,6 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Profil - ConnectHub</title>
     <link rel="stylesheet" href="style.css">
+    <script>
+        if (!localStorage.getItem("userId")) {
+            window.location.replace("connexion.html");
+        }
+    </script>
     <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
     <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
     <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
@@ -35,7 +40,6 @@
 
             const ouvrirEnGrand = () => { window.location.href = "post.html?id_post=" + post.id_post; };
 
-            // NOUVEAU : LA FONCTION POUR COLORIER LES HASHTAGS DANS LE PROFIL
             const renderTexteAvecHashtags = (texte) => {
                 return texte.split(/(#[a-zA-Z0-9_]+)/g).map((part, idx) => {
                     if (part.startsWith('#')) {
@@ -75,7 +79,6 @@
                     </div>
                     
                     <div onClick={ouvrirEnGrand} style={{ cursor: 'pointer' }}>
-                        {/* ON UTILISE LE RENDU AVEC HASHTAGS ICI */}
                         <div className="post-content"><p style={{ margin: 0, fontSize: '14px', whiteSpace: 'pre-wrap', lineHeight: '1.5' }}>{renderTexteAvecHashtags(post.contenu)}</p></div>
                         
                         {images.length > 0 && images[imgIndex] && images[imgIndex].url_fichier && (
@@ -112,19 +115,29 @@
                         </div>
                     )}
 
+                    {/* NOUVEAU : MASQUAGE CONDITIONNEL DES LIKES ET COMS (CHANTIER B) */}
                     <div style={{ display: 'flex', gap: '15px', alignItems: 'center', marginTop: '15px', paddingTop: '10px', borderTop: '1px solid #eee' }}>
-                        <span style={{ fontSize: '16px', color: '#64748b', display: 'flex', alignItems: 'center', cursor: 'pointer' }} onClick={ouvrirEnGrand}>
-                            {Number(post.nb_likes) > 0 ? '❤️' : '🤍'} 
-                            <span style={{ fontSize: '13px', marginLeft: '6px', fontWeight: 'bold', color: Number(post.nb_likes) > 0 ? '#dc2626' : '#64748b' }}>
-                                {post.nb_likes || 0}
+                        {post.likes_actifs != 0 ? (
+                            <span style={{ fontSize: '16px', color: '#64748b', display: 'flex', alignItems: 'center', cursor: 'pointer' }} onClick={ouvrirEnGrand}>
+                                {Number(post.nb_likes) > 0 ? '❤️' : '🤍'} 
+                                <span style={{ fontSize: '13px', marginLeft: '6px', fontWeight: 'bold', color: Number(post.nb_likes) > 0 ? '#dc2626' : '#64748b' }}>
+                                    {post.nb_likes || 0}
+                                </span>
                             </span>
-                        </span>
-                        <span style={{ fontSize: '16px', color: '#64748b', display: 'flex', alignItems: 'center', cursor: 'pointer' }} onClick={ouvrirEnGrand}>
-                            {Number(post.nb_commentaires) > 0 ? '💬' : '🗨️'} 
-                            <span style={{ fontSize: '13px', marginLeft: '6px', fontWeight: 'bold', color: Number(post.nb_commentaires) > 0 ? '#2563eb' : '#64748b' }}>
-                                {post.nb_commentaires || 0}
+                        ) : (
+                            <span style={{ fontSize: '12px', color: '#94a3b8', fontStyle: 'italic' }}>🚫 Likes désactivés</span>
+                        )}
+                        
+                        {post.coms_actifs != 0 ? (
+                            <span style={{ fontSize: '16px', color: '#64748b', display: 'flex', alignItems: 'center', cursor: 'pointer' }} onClick={ouvrirEnGrand}>
+                                {Number(post.nb_commentaires) > 0 ? '💬' : '🗨️'} 
+                                <span style={{ fontSize: '13px', marginLeft: '6px', fontWeight: 'bold', color: Number(post.nb_commentaires) > 0 ? '#2563eb' : '#64748b' }}>
+                                    {post.nb_commentaires || 0}
+                                </span>
                             </span>
-                        </span>
+                        ) : (
+                            <span style={{ fontSize: '12px', color: '#94a3b8', fontStyle: 'italic' }}>🚫 Coms désactivés</span>
+                        )}
                     </div>
                 </article>
             );
@@ -174,7 +187,10 @@
                     if (dataProfil.user) { 
                         setUser(dataProfil.user); 
                         setPosts(dataProfil.posts || []); 
-                    } else setErreur("Utilisateur introuvable.");
+                    } else {
+                        // NOUVEAU : ON AFFICHE LA VRAIE ERREUR DU SERVEUR
+                        setErreur(dataProfil.error || "Utilisateur introuvable.");
+                    }
 
                     if (cEstMoi) {
                         const resSaved = await fetch("../../connecthub-backend/get_enregistrements.php?id_user=" + monId);
@@ -221,7 +237,6 @@
                 } catch(e) {}
             };
 
-            // NOUVEAU : Fonction pour cliquer sur un hashtag depuis le profil
             const handleHashtagAbo = async (hashtagStr) => {
                 try {
                     await fetch('../../connecthub-backend/gerer_abonnement.php', { 
@@ -263,7 +278,7 @@
                     </header>
 
                     <main style={{ flex: 1, overflowY: 'auto' }}>
-                        {loading ? <p style={{ textAlign: 'center', marginTop: '50px' }}>Chargement...</p> : erreur ? <p style={{ textAlign: 'center', color: 'red' }}>{erreur}</p> : (
+                        {loading ? <p style={{ textAlign: 'center', marginTop: '50px' }}>Chargement...</p> : erreur ? <p style={{ textAlign: 'center', color: 'red', fontWeight: 'bold', padding: '20px' }}>{erreur}</p> : (
                             <div>
                                 <div style={{ backgroundColor: 'white', padding: '20px', borderBottom: '1px solid #eee' }}>
                                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '15px' }}>

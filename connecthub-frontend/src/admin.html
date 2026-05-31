@@ -4,10 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Administration - ConnectHub</title>
+    <script>
+    if (!localStorage.getItem("userId")) {
+        window.location.replace("connexion.html");
+    }
+</script>
     <link rel="stylesheet" href="style.css">
     <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
     <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
     <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
 </head>
 <body style="background-color: #fcfcfc;">
     <div id="root"></div>
