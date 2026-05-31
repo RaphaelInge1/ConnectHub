@@ -38,13 +38,11 @@
             const [erreurMsg, setErreurMsg] = React.useState("");
             const [succesMsg, setSuccesMsg] = React.useState("");
 
-            // ÉTATS STATISTIQUES (CLICQUABLES)
             const [mesPostsStats, setMesPostsStats] = React.useState([]);
             const [listeAbonnes, setListeAbonnes] = React.useState([]);
             const [listeAbonnements, setListeAbonnements] = React.useState([]);
             const [detailsStats, setDetailsStats] = React.useState(null);
 
-            // ÉTATS DOSSIERS
             const [postsEnregistres, setPostsEnregistres] = React.useState([]);
             const [chargementEnregistres, setChargementEnregistres] = React.useState(false);
             const [dossiers, setDossiers] = React.useState([]);
@@ -53,7 +51,6 @@
             
             const [notifs, setNotifs] = React.useState(0);
 
-            // ÉTATS CERTIFICATION
             const [typeCertif, setTypeCertif] = React.useState("passionne");
             const [messageCertif, setMessageCertif] = React.useState("");
             const [diplome, setDiplome] = React.useState(null);
@@ -61,6 +58,10 @@
             const [consentement2, setConsentement2] = React.useState(false);
             const [envoiCertifEnCours, setEnvoiCertifEnCours] = React.useState(false);
             const [tentativeSoumission, setTentativeSoumission] = React.useState(false);
+
+            // ÉTAT : UTILISATEURS BLOQUÉS
+            const [utilisateursBloques, setUtilisateursBloques] = React.useState([]);
+            const [loadingBloques, setLoadingBloques] = React.useState(false);
 
             const userId = localStorage.getItem("userId");
 
@@ -99,6 +100,10 @@
                     chargerDossiers();
                     chargerEnregistrements(dossierFiltre);
                 }
+
+                if (vueActive === 'bloques' && userId) {
+                    chargerBloques();
+                }
                 
                 setErreurMsg(""); setSuccesMsg(""); setTentativeSoumission(false); setDetailsStats(null);
             }, [vueActive]);
@@ -107,6 +112,7 @@
                 if (vueActive === 'enregistres' && userId) chargerEnregistrements(dossierFiltre);
             }, [dossierFiltre]);
 
+            // FONCTIONS DOSSIERS & ENREGISTREMENTS
             const chargerDossiers = async () => {
                 try {
                     const res = await fetch('../../connecthub-backend/gerer_dossier.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'lister', id_user: userId }) });
@@ -143,6 +149,49 @@
                 } catch(e) {}
             };
 
+            const retirerEnregistrement = async (id_post) => {
+                try {
+                    const res = await fetch('../../connecthub-backend/gerer_enregistrement.php', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_user: userId, id_post: id_post })
+                    });
+                    const data = await res.json();
+                    if (data.success && data.action === "supprime") {
+                        setPostsEnregistres(postsEnregistres.filter(p => p.id_post !== id_post));
+                    }
+                } catch (error) {}
+            };
+
+            const deplacerEnregistrement = async (id_post, id_nouveau_dossier) => {
+                try {
+                    await fetch('../../connecthub-backend/gerer_enregistrement.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_user: userId, id_post: id_post }) });
+                    await fetch('../../connecthub-backend/gerer_enregistrement.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_user: userId, id_post: id_post, id_dossier: id_nouveau_dossier === '0' ? null : id_nouveau_dossier }) });
+                    chargerEnregistrements(dossierFiltre);
+                } catch (error) {}
+            };
+
+            // FONCTIONS BLOCAGES (NOUVEAU)
+            const chargerBloques = async () => {
+                setLoadingBloques(true);
+                try {
+                    const res = await fetch('../../connecthub-backend/gerer_blocage.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'lister', id_bloqueur: userId }) });
+                    const data = await res.json();
+                    if (data.success) setUtilisateursBloques(data.bloques);
+                } catch(e) {}
+                setLoadingBloques(false);
+            };
+
+            const handleDebloquer = async (id_bloque) => {
+                if(!window.confirm("Débloquer cet utilisateur ?")) return;
+                try {
+                    const res = await fetch('../../connecthub-backend/gerer_blocage.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'debloquer', id_bloqueur: userId, id_bloque: id_bloque }) });
+                    if ((await res.json()).success) {
+                        setUtilisateursBloques(utilisateursBloques.filter(u => u.id_user !== id_bloque));
+                        setSuccesMsg("Utilisateur débloqué.");
+                    }
+                } catch(e) { setErreurMsg("Erreur réseau"); }
+            };
+
+            // AUTRES FONCTIONS
             const handleBack = () => {
                 if (detailsStats) setDetailsStats(null);
                 else if (vueActive !== 'liste') setVueActive('liste');
@@ -175,27 +224,6 @@
                     const response = await fetch('../../connecthub-backend/update_privacy.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_user: userId, est_prive: nouvelEtat }) });
                     if (!(await response.json()).success) setComptePrive(comptePrive);
                 } catch (error) { setComptePrive(comptePrive); }
-            };
-
-            // LE DÉPLACEMENT ET LA SUPPRESSION SONT INSTANTANÉS
-            const retirerEnregistrement = async (id_post) => {
-                try {
-                    const res = await fetch('../../connecthub-backend/gerer_enregistrement.php', {
-                        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_user: userId, id_post: id_post })
-                    });
-                    const data = await res.json();
-                    if (data.success && data.action === "supprime") {
-                        setPostsEnregistres(postsEnregistres.filter(p => p.id_post !== id_post));
-                    }
-                } catch (error) {}
-            };
-
-            const deplacerEnregistrement = async (id_post, id_nouveau_dossier) => {
-                try {
-                    await fetch('../../connecthub-backend/gerer_enregistrement.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_user: userId, id_post: id_post }) });
-                    await fetch('../../connecthub-backend/gerer_enregistrement.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_user: userId, id_post: id_post, id_dossier: id_nouveau_dossier === '0' ? null : id_nouveau_dossier }) });
-                    chargerEnregistrements(dossierFiltre);
-                } catch (error) {}
             };
 
             const handleDemandeCertif = async (e) => {
@@ -249,6 +277,29 @@
                             </div>
                         )}
 
+                        {/* --- NOUVEAU MENU : BLOQUÉS --- */}
+                        {vueActive === 'bloques' && (
+                            <div style={{ padding: '20px' }}>
+                                <p style={{ fontSize: '14px', color: '#666', marginBottom: '20px', textAlign: 'center' }}>
+                                    Les utilisateurs bloqués ne peuvent ni voir vos publications, ni vous envoyer de message.
+                                </p>
+                                
+                                {loadingBloques ? <p style={{textAlign: 'center', color: '#888'}}>Chargement...</p> : utilisateursBloques.length === 0 ? <p style={{textAlign: 'center', color: '#888'}}>Vous n'avez bloqué personne.</p> : (
+                                    utilisateursBloques.map(u => (
+                                        <div key={u.id_user} style={{ padding: '12px', background: 'white', borderRadius: '10px', marginBottom: '10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', border: '1px solid #e2e8f0' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center' }}>
+                                                <div style={{ width: '40px', height: '40px', borderRadius: '50%', backgroundColor: '#2563eb', color: 'white', display: 'flex', justifyContent: 'center', alignItems: 'center', fontWeight: 'bold', marginRight: '15px', backgroundImage: u.profile_picture ? `url(../../${u.profile_picture})` : 'none', backgroundSize: 'cover' }}>
+                                                    {!u.profile_picture && u.pseudo.charAt(0).toUpperCase()}
+                                                </div>
+                                                <span style={{ fontWeight: 'bold', fontSize: '15px', color: '#0f172a' }}>@{u.pseudo}</span>
+                                            </div>
+                                            <button onClick={() => handleDebloquer(u.id_user)} style={{ background: 'none', border: 'none', color: '#2563eb', fontWeight: 'bold', cursor: 'pointer', fontSize: '13px' }}>Débloquer</button>
+                                        </div>
+                                    ))
+                                )}
+                            </div>
+                        )}
+
                         {vueActive === 'edition_profil' && (
                             <div style={{ padding: '20px' }}>
                                 <form onSubmit={handleUpdateProfile} className="login-form">
@@ -263,7 +314,6 @@
                             </div>
                         )}
 
-                        {/* MENU STATS CLIQUABLE */}
                         {vueActive === 'stats' && !detailsStats && (
                             <div style={{ padding: '20px' }}>
                                 <p style={{ color: '#64748b', fontSize: '14px', textAlign: 'center', marginBottom: '20px' }}>Cliquez sur une catégorie pour voir les détails.</p>
@@ -288,7 +338,6 @@
                             </div>
                         )}
 
-                        {/* DETAILS DES STATS */}
                         {vueActive === 'stats' && detailsStats && (
                             <div style={{ padding: '15px' }}>
                                 <h3 style={{ marginTop: 0, marginBottom: '20px', borderBottom: '2px solid #eee', paddingBottom: '10px' }}>
@@ -361,7 +410,6 @@
                                     ))}
                                 </div>
 
-                                {/* LISTE DES ENREGISTREMENTS AVEC LE MENU DÉROULANT DE DÉPLACEMENT */}
                                 {chargementEnregistres ? <p style={{ textAlign: 'center', color: '#888' }}>Chargement...</p> : postsEnregistres.length === 0 ? <div style={{ textAlign: 'center', color: '#888', padding: '20px' }}><span style={{ fontSize: '40px' }}>📂</span><p>Aucune publication dans cette catégorie.</p></div> : (
                                     postsEnregistres.map(post => (
                                         <article key={post.id_post} className="post" style={{ margin: '0 15px 15px 15px' }}>
@@ -372,7 +420,6 @@
                                                 </div>
                                                 
                                                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                                                    {/* LE MENU POUR DÉPLACER LE POST */}
                                                     <select 
                                                         onChange={(e) => deplacerEnregistrement(post.id_post, e.target.value)} 
                                                         value={post.id_dossier || '0'}

@@ -144,7 +144,7 @@
             const chargerProfil = async () => {
                 if (!targetId) return window.location.href = "connexion.html";
                 try {
-                    const resProfil = await fetch("../../connecthub-backend/getuserinfosandposts.php?id_user=" + targetId);
+const resProfil = await fetch("../../connecthub-backend/getuserinfosandposts.php?id_user=" + targetId + "&id_visiteur=" + monId);
                     const dataProfil = await resProfil.json();
                     
                     if (dataProfil.user) { 
@@ -213,7 +213,18 @@
                                 <span style={{ fontSize: '24px', lineHeight: '1' }}>🔔</span>
                                 {notifsCloche > 0 && <span style={{ position: 'absolute', top: '-5px', right: '-8px', backgroundColor: '#dc2626', color: 'white', fontSize: '10px', fontWeight: 'bold', borderRadius: '50%', width: '16px', height: '16px', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>{notifsCloche}</span>}
                             </div>
-                            {cEstMoi && <button onClick={() => window.location.href="parametres.html"} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>⚙️</button>}
+                            
+                            {/* LE BOUTON BLOQUER / PARAMÈTRES */}
+                            {cEstMoi ? (
+                                <button onClick={() => window.location.href="parametres.html"} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>⚙️</button>
+                            ) : (
+                                <button onClick={async () => {
+                                    if(window.confirm("Bloquer cet utilisateur ? Il ne verra plus vos posts.")) {
+                                        await fetch('../../connecthub-backend/gerer_blocage.php', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ action: 'bloquer', id_bloqueur: monId, id_bloque: targetId }) });
+                                        window.location.href = "home.html"; // On le redirige vers l'accueil
+                                    }
+                                }} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer', color: '#dc2626' }} title="Bloquer">🚫</button>
+                            )}
                         </div>
                     </header>
 

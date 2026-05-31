@@ -29,6 +29,17 @@ if ($id_user && $type_certif) {
         $stmt = $pdo->prepare("INSERT INTO Demande_Certification (id_user, type_certif, document_url, message) VALUES (?, ?, ?, ?)");
         $stmt->execute([$id_user, $type_certif, $document_url, $message]);
         echo json_encode(["success" => true]);
+        // NOTIFICATION GÉNÉRALE AUX ADMINS ---
+        $stmtAdmins = $pdo->query("SELECT id_user FROM Utilisateur WHERE role = 'admin'");
+        $admins = $stmtAdmins->fetchAll(PDO::FETCH_COLUMN);
+
+        if (count($admins) > 0) {
+            // Pas besoin d'id_post pour une certification
+            $insertNotif = $pdo->prepare("INSERT INTO Notification (id_user, id_acteur, type_notif) VALUES (?, ?, 'certification')");
+            foreach ($admins as $admin_id) {
+                $insertNotif->execute([$admin_id, $id_user]);
+            }
+        }
     } catch(PDOException $e) { echo json_encode(["success" => false, "message" => $e->getMessage()]); }
 }
 ?>

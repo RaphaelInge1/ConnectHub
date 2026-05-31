@@ -12,27 +12,31 @@ try {
     $stmtHash->execute([$id_user]);
     $mes_hashtags = $stmtHash->fetchAll(PDO::FETCH_COLUMN);
 
+    // Filtre anti-bloqués
+    $blockFilter = " AND p.id_user NOT IN (SELECT id_bloque FROM Utilisateur_Bloque WHERE id_bloqueur = :id) 
+                     AND p.id_user NOT IN (SELECT id_bloqueur FROM Utilisateur_Bloque WHERE id_bloque = :id) ";
+
     // 2. On récupère les publications selon le filtre
     if ($type === 'abonnements' && $id_user > 0) {
+        // ONGLET POUR TOI : UNIQUEMENT LES UTILISATEURS SUIVIS
         $query = "SELECT DISTINCT p.*, u.pseudo, u.profile_picture, u.est_prive, u.grade_certification,
                   (SELECT COUNT(*) FROM Interaction WHERE id_post = p.id_post AND type_interaction = 'like') AS nb_likes,
                   (SELECT COUNT(*) FROM Interaction WHERE id_post = p.id_post AND type_interaction = 'commentaire') AS nb_commentaires
                   FROM Publication p 
                   JOIN Utilisateur u ON p.id_user = u.id_user
                   LEFT JOIN Abonnement_User au ON p.id_user = au.id_suivi AND au.id_suiveur = :id AND au.statut = 'valide'
-                  LEFT JOIN Abonnement_Hashtag ah ON p.contenu LIKE CONCAT('%#', ah.hashtag, '%') AND ah.id_user = :id
-                  WHERE au.id_suiveur IS NOT NULL OR (ah.id_user IS NOT NULL AND u.est_prive = 0) OR p.id_user = :id
+                  WHERE (au.id_suiveur IS NOT NULL OR p.id_user = :id) " . $blockFilter . "
                   ORDER BY p.date_publication DESC";
         $stmt = $pdo->prepare($query);
         $stmt->execute(['id' => $id_user]);
     } else {
-        // Fil Global : Tout ce qui est public
+        // FIL GLOBAL : TOUT CE QUI EST PUBLIC
         $query = "SELECT p.*, u.pseudo, u.profile_picture, u.est_prive, u.grade_certification,
                   (SELECT COUNT(*) FROM Interaction WHERE id_post = p.id_post AND type_interaction = 'like') AS nb_likes,
                   (SELECT COUNT(*) FROM Interaction WHERE id_post = p.id_post AND type_interaction = 'commentaire') AS nb_commentaires
                   FROM Publication p 
                   JOIN Utilisateur u ON p.id_user = u.id_user 
-                  WHERE u.est_prive = 0 OR p.id_user = :id 
+                  WHERE (u.est_prive = 0 OR p.id_user = :id) " . $blockFilter . "
                   ORDER BY p.date_publication DESC";
         $stmt = $pdo->prepare($query);
         $stmt->execute(['id' => $id_user]);
@@ -40,7 +44,20 @@ try {
     
     $publications = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-    // 3. Récupération des images / fichiers joints
+    // 3. SCANNER DE HASHTAGS : On vérifie si la publication contient un # suivi (Pour le Fil Global)
+    foreach($publications as &$p) {
+        $p['match_mes_hashtags'] = false;
+        $p['hashtags_trouves'] = []; 
+        foreach($mes_hashtags as $h) {
+            // Expression régulière pour trouver le mot exact (évite de matcher #maths dans #mathsfacile)
+            if (preg_match("/#" . preg_quote($h, '/') . "(?!\w)/i", $p['contenu'])) {
+                $p['match_mes_hashtags'] = true;
+                $p['hashtags_trouves'][] = strtolower($h);
+            }
+        }
+    }
+
+    // 4. Récupération des images / fichiers joints
     if (count($publications) > 0) {
         $postIds = array_column($publications, 'id_post');
         $placeholders = implode(',', array_fill(0, count($postIds), '?'));
@@ -53,11 +70,10 @@ try {
         foreach($publications as &$p) { $p['medias'] = $mediasByPost[$p['id_post']] ?? []; }
     }
 
-    // On renvoie les posts ET les hashtags de l'utilisateur pour le Frontend
     echo json_encode([
         "success" => true, 
         "publications" => $publications,
         "mes_hashtags" => $mes_hashtags
     ]);
-} catch(PDOException $e) { echo json_encode(["success" => false]); }
+} catch(PDOException $e) { echo json_encode(["success" => false, "message" => $e->getMessage()]); }
 ?>

@@ -1,8 +1,33 @@
 <?php
-header("Access-Control-Allow-Origin: *"); header("Content-Type: application/json; charset=UTF-8"); require_once 'db_config.php';
+header("Access-Control-Allow-Origin: *");
+header("Content-Type: application/json; charset=UTF-8");
+require_once 'db_config.php';
+
 $data = json_decode(file_get_contents("php://input"));
-if(!empty($data->id_post) && !empty($data->id_signaleur) && !empty($data->motif)) {
-    $pdo->prepare("INSERT INTO Signalement (id_post, id_signaleur, motif) VALUES (?, ?, ?)")->execute([$data->id_post, $data->id_signaleur, $data->motif]);
-    echo json_encode(["success" => true]);
+
+if (!empty($data->id_post) && !empty($data->id_signaleur) && !empty($data->motif)) {
+    try {
+        // 1. Enregistrement du signalement dans la table dédiée
+        $stmt = $pdo->prepare("INSERT INTO Signalement (id_post, id_user, motif) VALUES (?, ?, ?)");
+        $stmt->execute([$data->id_post, $data->id_signaleur, $data->motif]);
+
+        // 2. NOUVEAU : ENVOYER UNE NOTIFICATION À TOUS LES ADMINS
+        $stmtAdmins = $pdo->query("SELECT id_user FROM Utilisateur WHERE role = 'admin'");
+        $admins = $stmtAdmins->fetchAll(PDO::FETCH_COLUMN);
+
+        if (count($admins) > 0) {
+            $insertNotif = $pdo->prepare("INSERT INTO Notification (id_user, id_acteur, type_notif, id_post) VALUES (?, ?, 'signalement', ?)");
+            foreach ($admins as $admin_id) {
+                // L'admin reçoit, l'id_signaleur est l'acteur
+                $insertNotif->execute([$admin_id, $data->id_signaleur, $data->id_post]);
+            }
+        }
+
+        echo json_encode(["success" => true]);
+    } catch(PDOException $e) {
+        echo json_encode(["success" => false, "message" => $e->getMessage()]);
+    }
+} else {
+    echo json_encode(["success" => false]);
 }
 ?>

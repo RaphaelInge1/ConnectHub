@@ -66,14 +66,22 @@
                 } catch(e) {}
             };
 
-            // NOUVEAU : REDIRECTION ET MARQUAGE "LU"
+            // REDIRECTION ET MARQUAGE "LU"
             const clicNotification = async (notif) => {
-                if (notif.type === 'demande_abo') {
+                const notifType = notif.type || notif.type_notif;
+
+                if (notifType === 'demande_abo') {
                     window.location.href = `profil.html?id=${notif.id_source}`;
                     return;
                 }
                 
-                // C'est un like ou com : On le marque comme lu en BDD pour supprimer la pastille rouge de la cloche
+                // NOUVEAU : Si c'est une alerte Admin, on l'envoie sur le panel Admin !
+                if (notifType === 'signalement' || notifType === 'certification') {
+                    window.location.href = `admin.html`;
+                    return;
+                }
+                
+                // C'est un like ou com : On le marque comme lu en BDD pour supprimer la pastille rouge
                 try {
                     await fetch('../../connecthub-backend/marquer_notif_lue.php', {
                         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -102,8 +110,9 @@
                             </div>
                         ) : (
                             notifications.map((notif, index) => {
-                                // Design bleuté si c'est non lu
-                                const isUnread = (notif.type !== 'demande_abo' && notif.lu == 0);
+                                // On gère "type" ou "type_notif" selon ce que ton PHP renvoie
+                                const notifType = notif.type || notif.type_notif;
+                                const isUnread = (notifType !== 'demande_abo' && notif.lu == 0);
                                 const bgColor = isUnread ? '#eff6ff' : 'white';
                                 const borderColor = isUnread ? '#bfdbfe' : '#f0f0f0';
 
@@ -112,19 +121,23 @@
                                         
                                         <div onClick={() => clicNotification(notif)} style={{ display: 'flex', alignItems: 'center', flex: 1, cursor: 'pointer' }}>
                                             <div style={{ width: '45px', height: '45px', borderRadius: '50%', backgroundColor: '#2563eb', color: 'white', display: 'flex', justifyContent: 'center', alignItems: 'center', fontWeight: 'bold', marginRight: '15px', flexShrink: 0 }}>
-                                                {notif.pseudo.charAt(0).toUpperCase()}
+                                                {notif.pseudo ? notif.pseudo.charAt(0).toUpperCase() : "?"}
                                             </div>
                                             <div>
-                                                <span style={{ fontWeight: 'bold', fontSize: '15px' }}>@{notif.pseudo}</span>
+                                                <span style={{ fontWeight: 'bold', fontSize: '15px' }}>@{notif.pseudo || "Utilisateur"}</span>
                                                 <p style={{ margin: '2px 0 0 0', fontSize: '13px', color: '#64748b' }}>
-                                                    {notif.type === 'demande_abo' && "a demandé à vous suivre."}
-                                                    {notif.type === 'like' && "❤️ a aimé votre publication."}
-                                                    {notif.type === 'commentaire' && "💬 a commenté votre publication."}
+                                                    {notifType === 'demande_abo' && "a demandé à vous suivre."}
+                                                    {notifType === 'like' && "❤️ a aimé votre publication."}
+                                                    {notifType === 'commentaire' && "💬 a commenté votre publication."}
+                                                    
+                                                    {/* NOUVEAU : GESTION DES TEXTES ADMIN ICI */}
+                                                    {notifType === 'signalement' && "🚨 a signalé une publication."}
+                                                    {notifType === 'certification' && "🎓 a demandé une certification créateur."}
                                                 </p>
                                             </div>
                                         </div>
                                         
-                                        {notif.type === 'demande_abo' && (
+                                        {notifType === 'demande_abo' && (
                                             <div style={{ display: 'flex', gap: '8px' }}>
                                                 <button onClick={() => handleReponseAbo(notif.id_source, 'accepter')} style={{ padding: '8px 12px', backgroundColor: '#10b981', color: 'white', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' }}>✓</button>
                                                 <button onClick={() => handleReponseAbo(notif.id_source, 'refuser')} style={{ padding: '8px 12px', backgroundColor: '#fee2e2', color: '#dc2626', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' }}>✖</button>
