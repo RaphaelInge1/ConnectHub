@@ -26,6 +26,10 @@
             const [errorMessage, setErrorMessage] = React.useState("");
             const [enCours, setEnCours] = React.useState(false);
             const [notifs, setNotifs] = React.useState(0);
+            const [likesActifs, setLikesActifs] = React.useState(true);
+            const [comsActifs, setComsActifs] = React.useState(true);
+            const [monCompteEstPrive, setMonCompteEstPrive] = React.useState(false);
+            const [renduPublic, setRenduPublic] = React.useState(false);
 
             if (!userID) {
                 window.location.href = "connexion.html";
@@ -89,7 +93,9 @@
                 
                 formData.append('contenu', contenuFinal);
                 formData.append('id_user', userID);
-                
+                formData.append('likes_actifs', likesActifs ? 1 : 0);
+                formData.append('coms_actifs', comsActifs ? 1 : 0);
+                formData.append('est_public', renduPublic ? 1 : 0);
                 imagesSelectionnees.forEach((img) => {
                     formData.append('images[]', img);
                 });
@@ -166,7 +172,16 @@
                                 <button type="button" onClick={() => document.getElementById('input-photo').click()} style={{ flex: 1, padding: '12px', backgroundColor: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' }}>📷 Photos (Multi)</button>
                                 <button type="button" onClick={() => document.getElementById('input-fichier').click()} style={{ flex: 1, padding: '12px', backgroundColor: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' }}>📄 Documents (Multi)</button>
                             </div>
-
+                            <div style={{ padding: '15px', backgroundColor: '#f8f9fa', borderRadius: '12px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                                <h3 style={{ margin: 0, fontSize: '14px', color: '#333' }}>⚙️ Options de publication</h3>
+                                <label><input type="checkbox" checked={likesActifs} onChange={e => setLikesActifs(e.target.checked)} /> Autoriser les mentions "J'aime"</label>
+                                <label><input type="checkbox" checked={comsActifs} onChange={e => setComsActifs(e.target.checked)} /> Autoriser les commentaires</label>
+                                {monCompteEstPrive && (
+                                    <label style={{ color: '#b45309', backgroundColor: '#fef3c7', padding: '10px', borderRadius: '8px' }}>
+                                        <input type="checkbox" checked={renduPublic} onChange={e => setRenduPublic(e.target.checked)} /> 🌍 Rendre exceptionnellement publique
+                                    </label>
+                                )}
+                            </div>
                             <p style={{ margin: 0, fontSize: '11px', color: '#64748b', textAlign: 'center', lineHeight: '1.4' }}>
                                 Classique : 5 images & 2 fichiers max.<br />
                                 👑 Premium : 15 images & 5 fichiers max.
