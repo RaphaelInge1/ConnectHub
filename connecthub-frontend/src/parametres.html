@@ -14,9 +14,9 @@
 
     <script type="text/babel">
         const reglagesOptions = [
-            { id: 1, nom: "Statistiques", vue: "stats" },
+            { id: 1, nom: "Statistiques & Activité", vue: "stats" },
             { id: 2, nom: "Confidentialité", vue: "confidentialite" },
-            { id: 3, nom: "Enregistrés", vue: "enregistres" },
+            { id: 3, nom: "Dossiers & Enregistrés", vue: "enregistres" },
             { id: 4, nom: "Mot de passe & Sécurité", vue: "securite" },
             { id: 5, nom: "Utilisateurs bloqués", vue: "bloques" },
             { id: 7, nom: "Editer le profil", vue: "edition_profil" },
@@ -29,7 +29,6 @@
             const [pseudo, setPseudo] = React.useState("");
             const [universite, setUniversite] = React.useState("");
             const [bio, setBio] = React.useState("");
-            const [nombrePosts, setNombrePosts] = React.useState(0);
             const [comptePrive, setComptePrive] = React.useState(false); 
 
             const [ancienMdp, setAncienMdp] = React.useState("");
@@ -39,26 +38,29 @@
             const [erreurMsg, setErreurMsg] = React.useState("");
             const [succesMsg, setSuccesMsg] = React.useState("");
 
+            // ÉTATS STATISTIQUES (CLICQUABLES)
+            const [mesPostsStats, setMesPostsStats] = React.useState([]);
+            const [listeAbonnes, setListeAbonnes] = React.useState([]);
+            const [listeAbonnements, setListeAbonnements] = React.useState([]);
+            const [detailsStats, setDetailsStats] = React.useState(null);
+
+            // ÉTATS DOSSIERS
             const [postsEnregistres, setPostsEnregistres] = React.useState([]);
             const [chargementEnregistres, setChargementEnregistres] = React.useState(false);
+            const [dossiers, setDossiers] = React.useState([]);
+            const [dossierFiltre, setDossierFiltre] = React.useState('tous');
+            const [nouveauDossier, setNouveauDossier] = React.useState("");
             
             const [notifs, setNotifs] = React.useState(0);
 
-            // ÉTATS POUR LA CERTIFICATION
+            // ÉTATS CERTIFICATION
             const [typeCertif, setTypeCertif] = React.useState("passionne");
             const [messageCertif, setMessageCertif] = React.useState("");
             const [diplome, setDiplome] = React.useState(null);
             const [consentement1, setConsentement1] = React.useState(false);
             const [consentement2, setConsentement2] = React.useState(false);
             const [envoiCertifEnCours, setEnvoiCertifEnCours] = React.useState(false);
-            
-            // ÉTAT POUR LA VALIDATION VISUELLE (Cases rouges)
             const [tentativeSoumission, setTentativeSoumission] = React.useState(false);
-
-            const [utilisateursBloques, setUtilisateursBloques] = React.useState([
-                { id: 1, pseudo: "TrollDuNet" },
-                { id: 2, pseudo: "Spammer123" }
-            ]);
 
             const userId = localStorage.getItem("userId");
 
@@ -66,11 +68,8 @@
                 if (!userId) return;
                 const checkNotifs = async () => {
                     try {
-                        const res = await fetch('../../connecthub-backend/get_notifs.php', {
-                            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_user: userId })
-                        });
-                        const data = await res.json();
-                        if (data.success) setNotifs(data.non_lus);
+                        const res = await fetch('../../connecthub-backend/get_notifs.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_user: userId }) });
+                        if ((await res.clone().json()).success) setNotifs((await res.json()).non_lus);
                     } catch (e) {}
                 };
                 checkNotifs();
@@ -87,44 +86,75 @@
                             setPseudo(data.user.pseudo);
                             setUniversite(data.user.universite || "");
                             setBio(data.user.bio || "");
-                            setNombrePosts(data.posts ? data.posts.length : 0); 
                             setComptePrive(data.user.est_prive == 1);
+                            
+                            setMesPostsStats(data.posts || []);
+                            setListeAbonnes(data.liste_abonnes || []);
+                            setListeAbonnements(data.liste_abonnements || []);
                         }
-                    })
-                    .catch(err => console.error(err));
+                    });
                 }
 
                 if (vueActive === 'enregistres' && userId) {
-                    setChargementEnregistres(true);
-                    fetch(`../../connecthub-backend/get_enregistrements.php?id_user=${userId}`)
-                    .then(res => res.json())
-                    .then(data => {
-                        if(data.success) setPostsEnregistres(data.posts);
-                        setChargementEnregistres(false);
-                    })
-                    .catch(err => setChargementEnregistres(false));
+                    chargerDossiers();
+                    chargerEnregistrements(dossierFiltre);
                 }
                 
-                // Réinitialise les messages et erreurs en changeant d'onglet
-                setErreurMsg(""); 
-                setSuccesMsg("");
-                setTentativeSoumission(false);
+                setErreurMsg(""); setSuccesMsg(""); setTentativeSoumission(false); setDetailsStats(null);
             }, [vueActive]);
 
+            React.useEffect(() => {
+                if (vueActive === 'enregistres' && userId) chargerEnregistrements(dossierFiltre);
+            }, [dossierFiltre]);
+
+            const chargerDossiers = async () => {
+                try {
+                    const res = await fetch('../../connecthub-backend/gerer_dossier.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'lister', id_user: userId }) });
+                    const data = await res.json();
+                    if(data.success) setDossiers(data.dossiers);
+                } catch(e) {}
+            };
+
+            const chargerEnregistrements = async (filtre) => {
+                setChargementEnregistres(true);
+                try {
+                    const res = await fetch(`../../connecthub-backend/get_enregistrements.php?id_user=${userId}&id_dossier=${filtre}`);
+                    const data = await res.json();
+                    if(data.success) setPostsEnregistres(data.posts);
+                } catch(err) {}
+                setChargementEnregistres(false);
+            };
+
+            const handleCreerDossier = async (e) => {
+                e.preventDefault();
+                if(!nouveauDossier.trim()) return;
+                try {
+                    const res = await fetch('../../connecthub-backend/gerer_dossier.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'creer', id_user: userId, nom_dossier: nouveauDossier.trim() }) });
+                    const data = await res.json();
+                    if(data.success) { setNouveauDossier(""); chargerDossiers(); setSuccesMsg("Dossier créé !"); }
+                } catch(e) { setErreurMsg("Erreur réseau"); }
+            };
+
+            const handleSupprimerDossier = async (id_dossier) => {
+                if(!window.confirm("Supprimer ce dossier ? Les posts à l'intérieur ne seront plus classés.")) return;
+                try {
+                    const res = await fetch('../../connecthub-backend/gerer_dossier.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'supprimer', id_user: userId, id_dossier: id_dossier }) });
+                    if((await res.json()).success) { if(dossierFiltre == id_dossier) setDossierFiltre('tous'); chargerDossiers(); chargerEnregistrements('tous'); }
+                } catch(e) {}
+            };
+
             const handleBack = () => {
-                if (vueActive !== 'liste') setVueActive('liste');
+                if (detailsStats) setDetailsStats(null);
+                else if (vueActive !== 'liste') setVueActive('liste');
                 else window.location.href = "profil.html";
             };
 
             const handleUpdateProfile = async (e) => {
                 e.preventDefault();
                 try {
-                    const response = await fetch('../../connecthub-backend/update_profile.php', {
-                        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_user: userId, pseudo, universite, bio })
-                    });
+                    const response = await fetch('../../connecthub-backend/update_profile.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_user: userId, pseudo, universite, bio }) });
                     const data = await response.json();
-                    if (data.success) { localStorage.setItem("userPseudo", pseudo); setSuccesMsg("Profil mis à jour !"); } 
-                    else setErreurMsg(data.message);
+                    if (data.success) { localStorage.setItem("userPseudo", pseudo); setSuccesMsg("Profil mis à jour !"); } else setErreurMsg(data.message);
                 } catch (err) { setErreurMsg("Erreur serveur."); }
             };
 
@@ -132,12 +162,9 @@
                 e.preventDefault();
                 if (nouveauMdp !== confirmerMdp) { setErreurMsg("Mots de passe différents."); return; }
                 try {
-                    const response = await fetch('../../connecthub-backend/update_password.php', {
-                        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_user: userId, ancien_mdp: ancienMdp, nouveau_mdp: nouveauMdp })
-                    });
+                    const response = await fetch('../../connecthub-backend/update_password.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_user: userId, ancien_mdp: ancienMdp, nouveau_mdp: nouveauMdp }) });
                     const data = await response.json();
-                    if (data.success) { setSuccesMsg("Mot de passe modifié !"); setAncienMdp(""); setNouveauMdp(""); setConfirmerMdp(""); } 
-                    else setErreurMsg(data.message);
+                    if (data.success) { setSuccesMsg("Mot de passe modifié !"); setAncienMdp(""); setNouveauMdp(""); setConfirmerMdp(""); } else setErreurMsg(data.message);
                 } catch (err) { setErreurMsg("Erreur serveur."); }
             };
 
@@ -145,64 +172,61 @@
                 const nouvelEtat = !comptePrive;
                 setComptePrive(nouvelEtat);
                 try {
-                    const response = await fetch('../../connecthub-backend/update_privacy.php', {
-                        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_user: userId, est_prive: nouvelEtat })
-                    });
+                    const response = await fetch('../../connecthub-backend/update_privacy.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_user: userId, est_prive: nouvelEtat }) });
                     if (!(await response.json()).success) setComptePrive(comptePrive);
                 } catch (error) { setComptePrive(comptePrive); }
             };
 
+            // LE DÉPLACEMENT ET LA SUPPRESSION SONT INSTANTANÉS
             const retirerEnregistrement = async (id_post) => {
                 try {
                     const res = await fetch('../../connecthub-backend/gerer_enregistrement.php', {
                         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_user: userId, id_post: id_post })
                     });
-                    if ((await res.json()).success && (await res.json()).action === "supprime") {
+                    const data = await res.json();
+                    if (data.success && data.action === "supprime") {
                         setPostsEnregistres(postsEnregistres.filter(p => p.id_post !== id_post));
                     }
                 } catch (error) {}
             };
 
-            // GESTION DE LA DEMANDE DE CERTIFICATION (Mise à jour avec validation visuelle)
+            const deplacerEnregistrement = async (id_post, id_nouveau_dossier) => {
+                try {
+                    await fetch('../../connecthub-backend/gerer_enregistrement.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_user: userId, id_post: id_post }) });
+                    await fetch('../../connecthub-backend/gerer_enregistrement.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_user: userId, id_post: id_post, id_dossier: id_nouveau_dossier === '0' ? null : id_nouveau_dossier }) });
+                    chargerEnregistrements(dossierFiltre);
+                } catch (error) {}
+            };
+
             const handleDemandeCertif = async (e) => {
                 e.preventDefault();
-                setTentativeSoumission(true); // Active les bordures rouges si cases vides
-                
-                // Si les cases ne sont pas cochées ou diplôme manquant, on arrête la fonction ici
-                if (!consentement1 || !consentement2 || (typeCertif === 'expert' && !diplome)) {
-                    return; 
-                }
+                setTentativeSoumission(true); 
+                if (!consentement1 || !consentement2 || (typeCertif === 'expert' && !diplome)) return; 
 
                 setEnvoiCertifEnCours(true);
                 const formData = new FormData();
-                formData.append('id_user', userId);
-                formData.append('type_certif', typeCertif);
-                formData.append('message', messageCertif);
+                formData.append('id_user', userId); formData.append('type_certif', typeCertif); formData.append('message', messageCertif);
                 if (diplome) formData.append('diplome', diplome);
 
                 try {
                     const res = await fetch('../../connecthub-backend/demander_certification.php', { method: 'POST', body: formData });
-                    const data = await res.json();
-                    if (data.success) {
-                        setSuccesMsg("Demande envoyée ! Les administrateurs vont l'analyser.");
-                        setMessageCertif(""); setDiplome(null); setConsentement1(false); setConsentement2(false);
-                        setTentativeSoumission(false); // On enlève le rouge après succès
-                    } else setErreurMsg("Erreur lors de l'envoi.");
+                    if ((await res.clone().json()).success) { setSuccesMsg("Demande envoyée !"); setMessageCertif(""); setDiplome(null); setConsentement1(false); setConsentement2(false); setTentativeSoumission(false); } 
+                    else setErreurMsg("Erreur lors de l'envoi.");
                 } catch (err) { setErreurMsg("Erreur réseau."); }
                 setEnvoiCertifEnCours(false);
             };
 
             return (
-                <div className="app-container">
+                <div className="app-container" style={{ display: 'flex', flexDirection: 'column', height: '100vh', paddingBottom: '60px' }}>
                     
-                    <header className="top-header parametres-header">
+                    <header className="top-header parametres-header" style={{ position: 'sticky', top: 0, zIndex: 10 }}>
                         <button className="header-icon" onClick={handleBack}>❮</button>
                         <h1 className="page-title" style={{fontWeight: 'bold', fontSize: '18px'}}>
                             {vueActive === 'liste' ? 'Paramètres' : 
                              vueActive === 'edition_profil' ? 'Éditer le profil' : 
                              vueActive === 'stats' ? 'Statistiques' : 
                              vueActive === 'confidentialite' ? 'Confidentialité' :
-                             vueActive === 'enregistres' ? 'Enregistrés' :
+                             vueActive === 'enregistres' ? 'Dossiers & Favoris' :
                              vueActive === 'securite' ? 'Sécurité' :
                              vueActive === 'bloques' ? 'Bloqués' :
                              vueActive === 'certification' ? 'Certification' : 'Paramètres'}
@@ -210,161 +234,254 @@
                         <div className="header-icon"></div>
                     </header>
 
-                    {erreurMsg && <p className="error-message" style={{ margin: '15px' }}>{erreurMsg}</p>}
-                    {succesMsg && <p style={{ color: 'green', backgroundColor: '#e6f4ea', padding: '10px', borderRadius: '6px', margin: '15px', fontSize: '13px', fontWeight: 'bold', textAlign: 'center' }}>{succesMsg}</p>}
+                    <main style={{ flex: 1, overflowY: 'auto' }}>
+                        {erreurMsg && <p className="error-message" style={{ margin: '15px' }}>{erreurMsg}</p>}
+                        {succesMsg && <p style={{ color: 'green', backgroundColor: '#e6f4ea', padding: '10px', borderRadius: '6px', margin: '15px', fontSize: '13px', fontWeight: 'bold', textAlign: 'center' }}>{succesMsg}</p>}
 
-                    {vueActive === 'liste' && (
-                        <main className="parametres-list">
-                            {reglagesOptions.map(option => (
-                                <div key={option.id} className="parametres-item" onClick={() => setVueActive(option.vue)}>
-                                    <span className="parametres-item-name">{option.nom}</span>
-                                    <span className="parametres-chevron">❯</span>
+                        {vueActive === 'liste' && (
+                            <div className="parametres-list">
+                                {reglagesOptions.map(option => (
+                                    <div key={option.id} className="parametres-item" onClick={() => setVueActive(option.vue)}>
+                                        <span className="parametres-item-name">{option.nom}</span>
+                                        <span className="parametres-chevron">❯</span>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+
+                        {vueActive === 'edition_profil' && (
+                            <div style={{ padding: '20px' }}>
+                                <form onSubmit={handleUpdateProfile} className="login-form">
+                                    <label style={{ fontSize: '14px', color: '#666', marginBottom: '-10px' }}>Pseudo</label>
+                                    <input type="text" value={pseudo} onChange={(e) => setPseudo(e.target.value)} required />
+                                    <label style={{ fontSize: '14px', color: '#666', marginBottom: '-10px', marginTop: '10px' }}>Université / École</label>
+                                    <input type="text" value={universite} onChange={(e) => setUniversite(e.target.value)} required />
+                                    <label style={{ fontSize: '14px', color: '#666', marginBottom: '-10px', marginTop: '10px' }}>Biographie</label>
+                                    <textarea value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Décris ton profil..." style={{ padding: '14px 15px', border: '1px solid #ddd', borderRadius: '8px', minHeight: '100px', width: '100%', fontFamily: 'inherit' }}></textarea>
+                                    <button type="submit" className="login-btn" style={{ marginTop: '20px' }}>Enregistrer</button>
+                                </form>
+                            </div>
+                        )}
+
+                        {/* MENU STATS CLIQUABLE */}
+                        {vueActive === 'stats' && !detailsStats && (
+                            <div style={{ padding: '20px' }}>
+                                <p style={{ color: '#64748b', fontSize: '14px', textAlign: 'center', marginBottom: '20px' }}>Cliquez sur une catégorie pour voir les détails.</p>
+                                <div style={{ display: 'flex', gap: '15px', justifyContent: 'center', flexWrap: 'wrap' }}>
+                                    
+                                    <div onClick={() => setDetailsStats('posts')} style={{ cursor: 'pointer', background: '#f8f9fa', padding: '20px', borderRadius: '15px', flex: 1, minWidth: '40%', border: '1px solid #eee', textAlign: 'center', transition: '0.2s' }}>
+                                        <h3 style={{ fontSize: '28px', margin: '0', color: '#0f172a' }}>{mesPostsStats.length}</h3>
+                                        <p style={{ margin: '5px 0 0 0', color: '#666', fontSize: '13px', fontWeight: 'bold' }}>Publications</p>
+                                    </div>
+                                    
+                                    <div onClick={() => setDetailsStats('abonnes')} style={{ cursor: 'pointer', background: '#f8f9fa', padding: '20px', borderRadius: '15px', flex: 1, minWidth: '40%', border: '1px solid #eee', textAlign: 'center', transition: '0.2s' }}>
+                                        <h3 style={{ fontSize: '28px', margin: '0', color: '#0f172a' }}>{listeAbonnes.length}</h3>
+                                        <p style={{ margin: '5px 0 0 0', color: '#666', fontSize: '13px', fontWeight: 'bold' }}>Abonnés</p>
+                                    </div>
+                                    
+                                    <div onClick={() => setDetailsStats('abonnements')} style={{ cursor: 'pointer', background: '#f8f9fa', padding: '20px', borderRadius: '15px', flex: 1, minWidth: '40%', border: '1px solid #eee', textAlign: 'center', transition: '0.2s' }}>
+                                        <h3 style={{ fontSize: '28px', margin: '0', color: '#0f172a' }}>{listeAbonnements.length}</h3>
+                                        <p style={{ margin: '5px 0 0 0', color: '#666', fontSize: '13px', fontWeight: 'bold' }}>Abonnements</p>
+                                    </div>
+
                                 </div>
-                            ))}
-                        </main>
-                    )}
-
-                    {vueActive === 'edition_profil' && (
-                        <main style={{ padding: '20px' }}>
-                            <form onSubmit={handleUpdateProfile} className="login-form">
-                                <label style={{ fontSize: '14px', color: '#666', marginBottom: '-10px' }}>Pseudo</label>
-                                <input type="text" value={pseudo} onChange={(e) => setPseudo(e.target.value)} required />
-                                <label style={{ fontSize: '14px', color: '#666', marginBottom: '-10px', marginTop: '10px' }}>Université / École</label>
-                                <input type="text" value={universite} onChange={(e) => setUniversite(e.target.value)} required />
-                                <label style={{ fontSize: '14px', color: '#666', marginBottom: '-10px', marginTop: '10px' }}>Biographie</label>
-                                <textarea value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Décris ton profil..." style={{ padding: '14px 15px', border: '1px solid #ddd', borderRadius: '8px', minHeight: '100px', width: '100%', fontFamily: 'inherit' }}></textarea>
-                                <button type="submit" className="login-btn" style={{ marginTop: '20px' }}>Enregistrer</button>
-                            </form>
-                        </main>
-                    )}
-
-                    {vueActive === 'stats' && (
-                        <main style={{ padding: '20px' }}>
-                            <div style={{ display: 'flex', gap: '15px', justifyContent: 'center', marginTop: '10px' }}>
-                                <div style={{ background: '#f8f9fa', padding: '20px', borderRadius: '15px', flex: 1, border: '1px solid #eee', textAlign: 'center' }}><h3 style={{ fontSize: '28px', margin: '0' }}>{nombrePosts}</h3><p style={{ margin: '5px 0 0 0', color: '#666', fontSize: '13px' }}>Publications</p></div>
-                                <div style={{ background: '#f8f9fa', padding: '20px', borderRadius: '15px', flex: 1, border: '1px solid #eee', textAlign: 'center' }}><h3 style={{ fontSize: '28px', margin: '0' }}>0</h3><p style={{ margin: '5px 0 0 0', color: '#666', fontSize: '13px' }}>Abonnés</p></div>
                             </div>
-                        </main>
-                    )}
+                        )}
 
-                    {vueActive === 'confidentialite' && (
-                        <main style={{ padding: '20px' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '15px 0', borderBottom: '1px solid #eee' }}>
-                                <div style={{ display: 'flex', flexDirection: 'column' }}>
-                                    <span style={{ fontWeight: 'bold', fontSize: '16px' }}>Compte Privé</span>
-                                    <span style={{ fontSize: '12px', color: '#888', marginTop: '5px', paddingRight: '20px' }}>Si ton compte est privé, seuls tes abonnés approuvés pourront voir tes fiches de révision.</span>
-                                </div>
-                                <button onClick={toggleConfidentialite} style={{ padding: '10px 15px', borderRadius: '20px', border: 'none', fontWeight: 'bold', cursor: 'pointer', transition: '0.2s', backgroundColor: comptePrive ? 'black' : '#eee', color: comptePrive ? 'white' : 'black' }}>{comptePrive ? 'Activé' : 'Désactivé'}</button>
-                            </div>
-                        </main>
-                    )}
-
-                    {vueActive === 'enregistres' && (
-                        <main className="feed" style={{ paddingTop: '10px' }}>
-                            <p style={{ fontSize: '14px', color: '#666', marginBottom: '15px', padding: '0 15px' }}>Vos publications sauvegardées :</p>
-                            {chargementEnregistres ? <p style={{ textAlign: 'center', color: '#888' }}>Chargement...</p> : postsEnregistres.length === 0 ? <div style={{ textAlign: 'center', color: '#888', padding: '20px' }}><span style={{ fontSize: '40px' }}>🔖</span><p>Vous n'avez encore enregistré aucune publication.</p></div> : (
-                                postsEnregistres.map(post => (
-                                    <article key={post.id_post} className="post" style={{ margin: '0 15px 15px 15px' }}>
-                                        <div className="post-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                            <div className="post-author" onClick={() => window.location.href=`profil.html?id=${post.id_user}`} style={{ cursor: 'pointer' }}>
-                                                <div className="avatar" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', backgroundColor: '#e2e8f0', color: '#475569', fontWeight: 'bold' }}>{post.pseudo ? post.pseudo.charAt(0).toUpperCase() : "?"}</div>
-                                                <span className="username">@{post.pseudo}</span>
-                                            </div>
-                                            <button className="post-options-btn" onClick={() => retirerEnregistrement(post.id_post)} title="Retirer des favoris" style={{ color: '#dc2626', fontSize: '16px' }}>🚫</button>
-                                        </div>
-                                        <div className="post-content"><p style={{ whiteSpace: 'pre-wrap', margin: '10px 0' }}>{post.contenu}</p></div>
-                                    </article>
-                                ))
-                            )}
-                        </main>
-                    )}
-
-                    {vueActive === 'securite' && (
-                        <main style={{ padding: '20px' }}>
-                            <p style={{ fontSize: '14px', color: '#666', marginBottom: '20px' }}>Modifie ton mot de passe pour sécuriser ton compte.</p>
-                            <form onSubmit={handleUpdatePassword} className="login-form">
-                                <input type="password" placeholder="Ancien mot de passe" value={ancienMdp} onChange={(e) => setAncienMdp(e.target.value)} required />
-                                <input type="password" placeholder="Nouveau mot de passe" value={nouveauMdp} onChange={(e) => setNouveauMdp(e.target.value)} required />
-                                <input type="password" placeholder="Confirmer le nouveau mot de passe" value={confirmerMdp} onChange={(e) => setConfirmerMdp(e.target.value)} required />
-                                <button type="submit" className="login-btn">Mettre à jour</button>
-                            </form>
-                        </main>
-                    )}
-
-                    {/* --- MODULE CERTIFICATION (Validation avec erreurs visuelles) --- */}
-                    {vueActive === 'certification' && (
-                        <main style={{ padding: '20px', maxWidth: '600px', margin: '0 auto' }}>
-                            <div style={{ textAlign: 'center', marginBottom: '30px' }}>
-                                <div style={{ fontSize: '50px', marginBottom: '10px' }}>🎓</div>
-                                <h2 style={{ margin: '0 0 10px 0', fontSize: '22px', color: '#0f172a' }}>Devenez un créateur certifié</h2>
-                                <p style={{ fontSize: '14px', color: '#64748b', lineHeight: '1.5' }}>
-                                    ConnectHub récompense la fiabilité. Obtenez un badge visible sur votre profil et vos publications pour prouver la qualité de vos fiches de révision à la communauté.
-                                </p>
-                            </div>
-                            
-                            <form onSubmit={handleDemandeCertif} style={{ backgroundColor: 'white', padding: '25px', borderRadius: '16px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px rgba(0,0,0,0.02)' }}>
-                                
-                                <h3 style={{ fontSize: '16px', marginBottom: '15px', color: '#1e293b', borderBottom: '2px solid #f1f5f9', paddingBottom: '10px' }}>
-                                    1. Choisissez votre grade
+                        {/* DETAILS DES STATS */}
+                        {vueActive === 'stats' && detailsStats && (
+                            <div style={{ padding: '15px' }}>
+                                <h3 style={{ marginTop: 0, marginBottom: '20px', borderBottom: '2px solid #eee', paddingBottom: '10px' }}>
+                                    {detailsStats === 'posts' ? 'Vos publications' : detailsStats === 'abonnes' ? 'Vos abonnés' : 'Vos abonnements'}
                                 </h3>
-                                
-                                <label style={{ display: 'flex', gap: '15px', alignItems: 'flex-start', padding: '15px', border: typeCertif === 'passionne' ? '2px solid #2563eb' : '1px solid #cbd5e1', borderRadius: '12px', cursor: 'pointer', backgroundColor: typeCertif === 'passionne' ? '#eff6ff' : 'white', marginBottom: '12px', transition: 'all 0.2s ease' }}>
-                                    <input type="radio" name="certif" value="passionne" checked={typeCertif === 'passionne'} onChange={() => setTypeCertif("passionne")} style={{ margin: '4px 0 0 0', width: 'auto', flexShrink: 0, transform: 'scale(1.3)' }} />
-                                    <div style={{ flex: 1 }}>
-                                        <strong style={{ display: 'block', fontSize: '15px', color: '#1e40af', marginBottom: '4px' }}>🌟 Étudiant Passionné</strong>
-                                        <span style={{ fontSize: '13px', color: '#475569', lineHeight: '1.4', display: 'block' }}>Pour les étudiants investis. Nous validerons ce badge en analysant la qualité de votre historique de publications.</span>
-                                    </div>
-                                </label>
 
-                                <label style={{ display: 'flex', gap: '15px', alignItems: 'flex-start', padding: '15px', border: typeCertif === 'expert' ? '2px solid #2563eb' : '1px solid #cbd5e1', borderRadius: '12px', cursor: 'pointer', backgroundColor: typeCertif === 'expert' ? '#eff6ff' : 'white', marginBottom: '20px', transition: 'all 0.2s ease' }}>
-                                    <input type="radio" name="certif" value="expert" checked={typeCertif === 'expert'} onChange={() => setTypeCertif("expert")} style={{ margin: '4px 0 0 0', width: 'auto', flexShrink: 0, transform: 'scale(1.3)' }} />
-                                    <div style={{ flex: 1 }}>
-                                        <strong style={{ display: 'block', fontSize: '15px', color: '#1e40af', marginBottom: '4px' }}>🎓 Professeur / Expert</strong>
-                                        <span style={{ fontSize: '13px', color: '#475569', lineHeight: '1.4', display: 'block' }}>Pour les diplômés ou enseignants. Un niveau de confiance maximal nécessitant un justificatif.</span>
-                                    </div>
-                                </label>
-
-                                {typeCertif === 'expert' && (
-                                    <div style={{ padding: '15px', backgroundColor: (tentativeSoumission && !diplome) ? '#fef2f2' : '#fffbeb', border: (tentativeSoumission && !diplome) ? '2px dashed #ef4444' : '1px dashed #fcd34d', borderRadius: '10px', marginBottom: '20px' }}>
-                                        <label style={{ fontSize: '13px', fontWeight: 'bold', color: (tentativeSoumission && !diplome) ? '#dc2626' : '#b45309', display: 'block', marginBottom: '8px' }}>
-                                            Veuillez fournir un diplôme ou une carte professionnelle (PDF / Image) *
-                                        </label>
-                                        <input type="file" accept=".pdf, image/*" onChange={(e) => setDiplome(e.target.files[0])} style={{ fontSize: '13px', width: '100%', padding: '0' }} />
-                                    </div>
+                                {detailsStats === 'posts' && (
+                                    mesPostsStats.length === 0 ? <p style={{textAlign: 'center', color: '#888'}}>Aucune publication.</p> :
+                                    mesPostsStats.map(post => (
+                                        <div key={post.id_post} onClick={() => window.location.href="post.html?id_post=" + post.id_post} style={{ padding: '15px', background: 'white', borderRadius: '10px', marginBottom: '15px', cursor: 'pointer', border: '1px solid #e2e8f0', boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }}>
+                                            <p style={{ margin: '0 0 10px 0', fontSize: '14px', whiteSpace: 'pre-wrap', color: '#334155' }}>{post.contenu}</p>
+                                            <div style={{ display: 'flex', gap: '15px' }}>
+                                                <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 'bold' }}>❤️ {post.nb_likes || 0}</span>
+                                                <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 'bold' }}>💬 {post.nb_commentaires || 0}</span>
+                                            </div>
+                                        </div>
+                                    ))
                                 )}
 
-                                <h3 style={{ fontSize: '16px', margin: '25px 0 15px 0', color: '#1e293b', borderBottom: '2px solid #f1f5f9', paddingBottom: '10px' }}>
-                                    2. Engagements obligatoires
-                                </h3>
+                                {(detailsStats === 'abonnes' || detailsStats === 'abonnements') && (
+                                    (detailsStats === 'abonnes' ? listeAbonnes : listeAbonnements).length === 0 ? <p style={{textAlign: 'center', color: '#888'}}>Personne dans cette liste.</p> :
+                                    (detailsStats === 'abonnes' ? listeAbonnes : listeAbonnements).map(u => (
+                                        <div key={u.id_user} onClick={() => window.location.href="profil.html?id=" + u.id_user} style={{ padding: '12px', background: 'white', borderRadius: '10px', marginBottom: '10px', display: 'flex', alignItems: 'center', cursor: 'pointer', border: '1px solid #e2e8f0' }}>
+                                            <div style={{ width: '40px', height: '40px', borderRadius: '50%', backgroundColor: '#2563eb', color: 'white', display: 'flex', justifyContent: 'center', alignItems: 'center', fontWeight: 'bold', marginRight: '15px', backgroundImage: u.profile_picture ? `url(../../${u.profile_picture})` : 'none', backgroundSize: 'cover' }}>
+                                                {!u.profile_picture && u.pseudo.charAt(0).toUpperCase()}
+                                            </div>
+                                            <span style={{ fontWeight: 'bold', fontSize: '15px', color: '#0f172a' }}>@{u.pseudo}</span>
+                                        </div>
+                                    ))
+                                )}
+                            </div>
+                        )}
+
+                        {vueActive === 'confidentialite' && (
+                            <div style={{ padding: '20px' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '15px 0', borderBottom: '1px solid #eee' }}>
+                                    <div style={{ display: 'flex', flexDirection: 'column' }}>
+                                        <span style={{ fontWeight: 'bold', fontSize: '16px' }}>Compte Privé</span>
+                                        <span style={{ fontSize: '12px', color: '#888', marginTop: '5px', paddingRight: '20px' }}>Si ton compte est privé, seuls tes abonnés approuvés pourront voir tes fiches de révision.</span>
+                                    </div>
+                                    <button onClick={toggleConfidentialite} style={{ padding: '10px 15px', borderRadius: '20px', border: 'none', fontWeight: 'bold', cursor: 'pointer', transition: '0.2s', backgroundColor: comptePrive ? 'black' : '#eee', color: comptePrive ? 'white' : 'black' }}>{comptePrive ? 'Activé' : 'Désactivé'}</button>
+                                </div>
+                            </div>
+                        )}
+
+                        {vueActive === 'enregistres' && (
+                            <div style={{ paddingTop: '10px' }}>
                                 
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                                    <label style={{ display: 'flex', gap: '12px', alignItems: 'flex-start', padding: '10px', borderRadius: '8px', cursor: 'pointer', border: (tentativeSoumission && !consentement1) ? '1px solid #fca5a5' : '1px solid transparent', backgroundColor: (tentativeSoumission && !consentement1) ? '#fef2f2' : 'transparent', color: (tentativeSoumission && !consentement1) ? '#dc2626' : '#334155', lineHeight: '1.4' }}>
-                                        <input type="checkbox" checked={consentement1} onChange={(e) => setConsentement1(e.target.checked)} style={{ margin: '3px 0 0 0', width: 'auto', flexShrink: 0, transform: 'scale(1.3)' }} />
-                                        <span><strong>Je m'engage</strong> à vérifier rigoureusement mes sources et à ne partager que des informations académiques exactes.</span>
-                                    </label>
-                                    
-                                    <label style={{ display: 'flex', gap: '12px', alignItems: 'flex-start', padding: '10px', borderRadius: '8px', cursor: 'pointer', border: (tentativeSoumission && !consentement2) ? '1px solid #fca5a5' : '1px solid transparent', backgroundColor: (tentativeSoumission && !consentement2) ? '#fef2f2' : 'transparent', color: (tentativeSoumission && !consentement2) ? '#dc2626' : '#334155', lineHeight: '1.4' }}>
-                                        <input type="checkbox" checked={consentement2} onChange={(e) => setConsentement2(e.target.checked)} style={{ margin: '3px 0 0 0', width: 'auto', flexShrink: 0, transform: 'scale(1.3)' }} />
-                                        <span><strong>Je consens</strong> à ce que l'équipe d'administration audite l'ensemble de mon compte pour évaluer cette demande.</span>
-                                    </label>
+                                <div style={{ padding: '10px 15px', backgroundColor: '#f8f9fa', borderBottom: '1px solid #eee', marginBottom: '15px' }}>
+                                    <form onSubmit={handleCreerDossier} style={{ display: 'flex', gap: '10px' }}>
+                                        <input type="text" placeholder="Nouveau dossier..." value={nouveauDossier} onChange={e => setNouveauDossier(e.target.value)} required style={{ flex: 1, padding: '10px', borderRadius: '8px', border: '1px solid #ccc' }} />
+                                        <button type="submit" style={{ padding: '10px 15px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' }}>Créer</button>
+                                    </form>
                                 </div>
 
-                                <h3 style={{ fontSize: '16px', margin: '25px 0 15px 0', color: '#1e293b', borderBottom: '2px solid #f1f5f9', paddingBottom: '10px' }}>
-                                    3. Lettre de motivation (Optionnel)
-                                </h3>
-                                <textarea 
-                                    value={messageCertif} 
-                                    onChange={(e) => setMessageCertif(e.target.value)} 
-                                    placeholder="Expliquez brièvement votre domaine d'expertise, ou mentionnez vos meilleures fiches..." 
-                                    style={{ width: '100%', padding: '15px', border: '1px solid #cbd5e1', borderRadius: '10px', minHeight: '100px', fontFamily: 'inherit', resize: 'vertical', fontSize: '14px' }}
-                                ></textarea>
+                                <div style={{ display: 'flex', gap: '10px', overflowX: 'auto', padding: '0 15px 15px 15px', scrollbarWidth: 'none' }}>
+                                    <button onClick={() => setDossierFiltre('tous')} style={{ padding: '8px 15px', borderRadius: '20px', border: 'none', fontWeight: 'bold', whiteSpace: 'nowrap', cursor: 'pointer', backgroundColor: dossierFiltre === 'tous' ? '#1e293b' : '#e2e8f0', color: dossierFiltre === 'tous' ? 'white' : '#475569' }}>
+                                        Tout voir
+                                    </button>
+                                    <button onClick={() => setDossierFiltre('0')} style={{ padding: '8px 15px', borderRadius: '20px', border: 'none', fontWeight: 'bold', whiteSpace: 'nowrap', cursor: 'pointer', backgroundColor: dossierFiltre === '0' ? '#1e293b' : '#e2e8f0', color: dossierFiltre === '0' ? 'white' : '#475569' }}>
+                                        Non classés
+                                    </button>
+                                    {dossiers.map(d => (
+                                        <div key={d.id_dossier} style={{ display: 'flex', alignItems: 'center', backgroundColor: dossierFiltre == d.id_dossier ? '#1e293b' : '#e2e8f0', color: dossierFiltre == d.id_dossier ? 'white' : '#475569', borderRadius: '20px', overflow: 'hidden' }}>
+                                            <button onClick={() => setDossierFiltre(d.id_dossier)} style={{ padding: '8px 15px', border: 'none', background: 'transparent', color: 'inherit', fontWeight: 'bold', whiteSpace: 'nowrap', cursor: 'pointer' }}>
+                                                📁 {d.nom_dossier}
+                                            </button>
+                                            <button onClick={() => handleSupprimerDossier(d.id_dossier)} style={{ padding: '8px 10px', border: 'none', background: 'transparent', color: dossierFiltre == d.id_dossier ? '#fca5a5' : '#dc2626', cursor: 'pointer', fontSize: '12px' }} title="Supprimer ce dossier">✖</button>
+                                        </div>
+                                    ))}
+                                </div>
+
+                                {/* LISTE DES ENREGISTREMENTS AVEC LE MENU DÉROULANT DE DÉPLACEMENT */}
+                                {chargementEnregistres ? <p style={{ textAlign: 'center', color: '#888' }}>Chargement...</p> : postsEnregistres.length === 0 ? <div style={{ textAlign: 'center', color: '#888', padding: '20px' }}><span style={{ fontSize: '40px' }}>📂</span><p>Aucune publication dans cette catégorie.</p></div> : (
+                                    postsEnregistres.map(post => (
+                                        <article key={post.id_post} className="post" style={{ margin: '0 15px 15px 15px' }}>
+                                            <div className="post-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                                <div className="post-author" onClick={() => window.location.href=`profil.html?id=${post.id_user}`} style={{ cursor: 'pointer' }}>
+                                                    <div className="avatar" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', backgroundColor: '#e2e8f0', color: '#475569', fontWeight: 'bold' }}>{post.pseudo ? post.pseudo.charAt(0).toUpperCase() : "?"}</div>
+                                                    <span className="username">@{post.pseudo}</span>
+                                                </div>
+                                                
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                                    {/* LE MENU POUR DÉPLACER LE POST */}
+                                                    <select 
+                                                        onChange={(e) => deplacerEnregistrement(post.id_post, e.target.value)} 
+                                                        value={post.id_dossier || '0'}
+                                                        style={{ padding: '5px', borderRadius: '8px', border: '1px solid #ccc', fontSize: '12px', backgroundColor: '#f8f9fa', cursor: 'pointer' }}
+                                                    >
+                                                        <option value="0">📁 Non classé</option>
+                                                        {dossiers.map(d => (
+                                                            <option key={d.id_dossier} value={d.id_dossier}>📁 {d.nom_dossier}</option>
+                                                        ))}
+                                                    </select>
+                                                    <button className="post-options-btn" onClick={() => retirerEnregistrement(post.id_post)} title="Retirer des favoris" style={{ color: '#dc2626', fontSize: '16px', background: 'none', border: 'none', cursor: 'pointer' }}>🚫</button>
+                                                </div>
+
+                                            </div>
+                                            <div className="post-content"><p style={{ whiteSpace: 'pre-wrap', margin: '10px 0' }}>{post.contenu}</p></div>
+                                        </article>
+                                    ))
+                                )}
+                            </div>
+                        )}
+
+                        {vueActive === 'securite' && (
+                            <div style={{ padding: '20px' }}>
+                                <p style={{ fontSize: '14px', color: '#666', marginBottom: '20px' }}>Modifie ton mot de passe pour sécuriser ton compte.</p>
+                                <form onSubmit={handleUpdatePassword} className="login-form">
+                                    <input type="password" placeholder="Ancien mot de passe" value={ancienMdp} onChange={(e) => setAncienMdp(e.target.value)} required />
+                                    <input type="password" placeholder="Nouveau mot de passe" value={nouveauMdp} onChange={(e) => setNouveauMdp(e.target.value)} required />
+                                    <input type="password" placeholder="Confirmer le nouveau mot de passe" value={confirmerMdp} onChange={(e) => setConfirmerMdp(e.target.value)} required />
+                                    <button type="submit" className="login-btn">Mettre à jour</button>
+                                </form>
+                            </div>
+                        )}
+
+                        {vueActive === 'certification' && (
+                            <div style={{ padding: '20px', maxWidth: '600px', margin: '0 auto' }}>
+                                <div style={{ textAlign: 'center', marginBottom: '30px' }}>
+                                    <div style={{ fontSize: '50px', marginBottom: '10px' }}>🎓</div>
+                                    <h2 style={{ margin: '0 0 10px 0', fontSize: '22px', color: '#0f172a' }}>Devenez un créateur certifié</h2>
+                                    <p style={{ fontSize: '14px', color: '#64748b', lineHeight: '1.5' }}>
+                                        ConnectHub récompense la fiabilité. Obtenez un badge visible sur votre profil et vos publications pour prouver la qualité de vos fiches de révision à la communauté.
+                                    </p>
+                                </div>
                                 
-                                <button type="submit" disabled={envoiCertifEnCours} style={{ width: '100%', marginTop: '25px', padding: '15px', backgroundColor: envoiCertifEnCours ? '#93c5fd' : '#2563eb', color: 'white', border: 'none', borderRadius: '10px', fontWeight: 'bold', fontSize: '15px', cursor: envoiCertifEnCours ? 'not-allowed' : 'pointer', transition: '0.2s' }}>
-                                    {envoiCertifEnCours ? "Transmission en cours..." : "Soumettre ma demande"}
-                                </button>
-                            </form>
-                        </main>
-                    )}
+                                <form onSubmit={handleDemandeCertif} style={{ backgroundColor: 'white', padding: '25px', borderRadius: '16px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px rgba(0,0,0,0.02)' }}>
+                                    <h3 style={{ fontSize: '16px', marginBottom: '15px', color: '#1e293b', borderBottom: '2px solid #f1f5f9', paddingBottom: '10px' }}>
+                                        1. Choisissez votre grade
+                                    </h3>
+                                    
+                                    <label style={{ display: 'flex', gap: '15px', alignItems: 'flex-start', padding: '15px', border: typeCertif === 'passionne' ? '2px solid #2563eb' : '1px solid #cbd5e1', borderRadius: '12px', cursor: 'pointer', backgroundColor: typeCertif === 'passionne' ? '#eff6ff' : 'white', marginBottom: '12px', transition: 'all 0.2s ease' }}>
+                                        <input type="radio" name="certif" value="passionne" checked={typeCertif === 'passionne'} onChange={() => setTypeCertif("passionne")} style={{ margin: '4px 0 0 0', width: 'auto', flexShrink: 0, transform: 'scale(1.3)' }} />
+                                        <div style={{ flex: 1 }}>
+                                            <strong style={{ display: 'block', fontSize: '15px', color: '#1e40af', marginBottom: '4px' }}>🌟 Étudiant Passionné</strong>
+                                            <span style={{ fontSize: '13px', color: '#475569', lineHeight: '1.4', display: 'block' }}>Pour les étudiants investis. Nous validerons ce badge en analysant la qualité de votre historique de publications.</span>
+                                        </div>
+                                    </label>
+
+                                    <label style={{ display: 'flex', gap: '15px', alignItems: 'flex-start', padding: '15px', border: typeCertif === 'expert' ? '2px solid #2563eb' : '1px solid #cbd5e1', borderRadius: '12px', cursor: 'pointer', backgroundColor: typeCertif === 'expert' ? '#eff6ff' : 'white', marginBottom: '20px', transition: 'all 0.2s ease' }}>
+                                        <input type="radio" name="certif" value="expert" checked={typeCertif === 'expert'} onChange={() => setTypeCertif("expert")} style={{ margin: '4px 0 0 0', width: 'auto', flexShrink: 0, transform: 'scale(1.3)' }} />
+                                        <div style={{ flex: 1 }}>
+                                            <strong style={{ display: 'block', fontSize: '15px', color: '#1e40af', marginBottom: '4px' }}>🎓 Professeur / Expert</strong>
+                                            <span style={{ fontSize: '13px', color: '#475569', lineHeight: '1.4', display: 'block' }}>Pour les diplômés ou enseignants. Un niveau de confiance maximal nécessitant un justificatif.</span>
+                                        </div>
+                                    </label>
+
+                                    {typeCertif === 'expert' && (
+                                        <div style={{ padding: '15px', backgroundColor: (tentativeSoumission && !diplome) ? '#fef2f2' : '#fffbeb', border: (tentativeSoumission && !diplome) ? '2px dashed #ef4444' : '1px dashed #fcd34d', borderRadius: '10px', marginBottom: '20px' }}>
+                                            <label style={{ fontSize: '13px', fontWeight: 'bold', color: (tentativeSoumission && !diplome) ? '#dc2626' : '#b45309', display: 'block', marginBottom: '8px' }}>
+                                                Veuillez fournir un diplôme ou une carte professionnelle (PDF / Image) *
+                                            </label>
+                                            <input type="file" accept=".pdf, image/*" onChange={(e) => setDiplome(e.target.files[0])} style={{ fontSize: '13px', width: '100%', padding: '0' }} />
+                                            {(tentativeSoumission && !diplome) && <span style={{ color: '#dc2626', fontSize: '12px', fontWeight: 'bold', display: 'block', marginTop: '5px' }}>⚠ Fichier requis pour le grade Expert.</span>}
+                                        </div>
+                                    )}
+
+                                    <h3 style={{ fontSize: '16px', margin: '25px 0 15px 0', color: '#1e293b', borderBottom: '2px solid #f1f5f9', paddingBottom: '10px' }}>
+                                        2. Engagements obligatoires
+                                    </h3>
+                                    
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                                        <label style={{ display: 'flex', gap: '12px', alignItems: 'flex-start', padding: '10px', borderRadius: '8px', cursor: 'pointer', border: (tentativeSoumission && !consentement1) ? '1px solid #fca5a5' : '1px solid transparent', backgroundColor: (tentativeSoumission && !consentement1) ? '#fef2f2' : 'transparent', color: (tentativeSoumission && !consentement1) ? '#dc2626' : '#334155', lineHeight: '1.4' }}>
+                                            <input type="checkbox" checked={consentement1} onChange={(e) => setConsentement1(e.target.checked)} style={{ margin: '3px 0 0 0', width: 'auto', flexShrink: 0, transform: 'scale(1.3)' }} />
+                                            <span><strong>Je m'engage</strong> à vérifier rigoureusement mes sources et à ne partager que des informations académiques exactes.</span>
+                                        </label>
+                                        {(tentativeSoumission && !consentement1) && <span style={{ color: '#dc2626', fontSize: '12px', fontWeight: 'bold', marginLeft: '30px', marginTop: '-8px' }}>⚠ Cet engagement est obligatoire.</span>}
+                                        
+                                        <label style={{ display: 'flex', gap: '12px', alignItems: 'flex-start', padding: '10px', borderRadius: '8px', cursor: 'pointer', border: (tentativeSoumission && !consentement2) ? '1px solid #fca5a5' : '1px solid transparent', backgroundColor: (tentativeSoumission && !consentement2) ? '#fef2f2' : 'transparent', color: (tentativeSoumission && !consentement2) ? '#dc2626' : '#334155', lineHeight: '1.4' }}>
+                                            <input type="checkbox" checked={consentement2} onChange={(e) => setConsentement2(e.target.checked)} style={{ margin: '3px 0 0 0', width: 'auto', flexShrink: 0, transform: 'scale(1.3)' }} />
+                                            <span><strong>Je consens</strong> à ce que l'équipe d'administration audite l'ensemble de mon compte pour évaluer cette demande.</span>
+                                        </label>
+                                        {(tentativeSoumission && !consentement2) && <span style={{ color: '#dc2626', fontSize: '12px', fontWeight: 'bold', marginLeft: '30px', marginTop: '-8px' }}>⚠ Cet engagement est obligatoire.</span>}
+                                    </div>
+
+                                    <h3 style={{ fontSize: '16px', margin: '25px 0 15px 0', color: '#1e293b', borderBottom: '2px solid #f1f5f9', paddingBottom: '10px' }}>
+                                        3. Lettre de motivation (Optionnel)
+                                    </h3>
+                                    <textarea 
+                                        value={messageCertif} 
+                                        onChange={(e) => setMessageCertif(e.target.value)} 
+                                        placeholder="Expliquez brièvement votre domaine d'expertise, ou mentionnez vos meilleures fiches..." 
+                                        style={{ width: '100%', padding: '15px', border: '1px solid #cbd5e1', borderRadius: '10px', minHeight: '100px', fontFamily: 'inherit', resize: 'vertical', fontSize: '14px' }}
+                                    ></textarea>
+                                    
+                                    <button type="submit" disabled={envoiCertifEnCours} style={{ width: '100%', marginTop: '25px', padding: '15px', backgroundColor: envoiCertifEnCours ? '#93c5fd' : '#2563eb', color: 'white', border: 'none', borderRadius: '10px', fontWeight: 'bold', fontSize: '15px', cursor: envoiCertifEnCours ? 'not-allowed' : 'pointer', transition: '0.2s' }}>
+                                        {envoiCertifEnCours ? "Transmission en cours..." : "Soumettre ma demande"}
+                                    </button>
+                                </form>
+                            </div>
+                        )}
+                    </main>
 
                     <nav className="bottom-nav">
                         <button className="nav-icon" onClick={() => window.location.href = "home.html"}>🏠</button>

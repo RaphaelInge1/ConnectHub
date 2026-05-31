@@ -13,7 +13,7 @@
     <div id="root"></div>
 
     <script type="text/babel">
-        function PostCard({ post, userID, ongletActif, savedIds, myLikes, handleAbonnement, handleSupprimer, handleSignaler, handleLike, ouvrirCommentaires, handleEnregistrer }) {
+        function PostCard({ post, userID, ongletActif, savedIds, myLikes, mesHashtags, handleAbonnement, handleHashtagAbo, handleSupprimer, handleSignaler, handleLike, ouvrirCommentaires, handleEnregistrerClick }) {
             const [imgIndex, setImgIndex] = React.useState(0);
 
             const isSaved = savedIds.includes(Number(post.id_post));
@@ -24,21 +24,38 @@
             let documents = [];
             
             if (post.medias && post.medias.length > 0) {
-                images = post.medias.filter(m => m.type_media === 'image' || m.type_media === 'photo' || m.url_fichier.match(/\.(jpeg|jpg|gif|png)$/i));
-                documents = post.medias.filter(m => m.type_media === 'document' || (!m.type_media && !m.url_fichier.match(/\.(jpeg|jpg|gif|png)$/i)));
+                images = post.medias.filter(m => m.url_fichier && (m.type_media === 'image' || m.type_media === 'video' || m.type_media === 'photo' || m.url_fichier.match(/\.(jpeg|jpg|gif|png|webp|bmp)$/i)));
+                documents = post.medias.filter(m => m.url_fichier && (m.type_media === 'document' || (!m.type_media && !m.url_fichier.match(/\.(jpeg|jpg|gif|png|webp|bmp)$/i))));
             } else if (post.url_fichier) {
-                if (post.type_media === 'photo' || post.url_fichier.match(/\.(jpeg|jpg|gif|png)$/i)) {
-                    images.push({ url_fichier: post.url_fichier });
-                } else {
-                    documents.push({ url_fichier: post.url_fichier, nom_fichier: "Document joint" });
-                }
+                if (post.type_media === 'photo' || post.url_fichier.match(/\.(jpeg|jpg|gif|png|webp|bmp)$/i)) { images.push({ url_fichier: post.url_fichier }); } 
+                else { documents.push({ url_fichier: post.url_fichier, nom_fichier: "Document joint" }); }
             }
 
             const nextImage = (e) => { e.stopPropagation(); if (imgIndex < images.length - 1) setImgIndex(imgIndex + 1); };
             const prevImage = (e) => { e.stopPropagation(); if (imgIndex > 0) setImgIndex(imgIndex - 1); };
+            const ouvrirEnGrand = () => { window.location.href = "post.html?id_post=" + post.id_post; };
 
-            const ouvrirEnGrand = () => {
-                window.location.href = "post.html?id_post=" + post.id_post;
+            const renderTexteAvecHashtags = (texte) => {
+                return texte.split(/(#[a-zA-Z0-9_]+)/g).map((part, idx) => {
+                    if (part.startsWith('#')) {
+                        const mot = part.substring(1); 
+                        const estSuivi = mesHashtags.includes(mot.toLowerCase());
+                        
+                        return (
+                            <span key={idx} 
+                                  onClick={(e) => { e.stopPropagation(); handleHashtagAbo(mot); }}
+                                  style={{ 
+                                      color: estSuivi ? '#1e40af' : '#3b82f6', 
+                                      backgroundColor: estSuivi ? '#dbeafe' : 'transparent',
+                                      padding: '2px 6px', borderRadius: '12px', fontWeight: 'bold', cursor: 'pointer',
+                                      display: 'inline-flex', alignItems: 'center', gap: '2px', border: estSuivi ? '1px solid #bfdbfe' : 'none'
+                                  }} title={estSuivi ? "Se désabonner" : "S'abonner à ce hashtag"}>
+                                {part} <span style={{fontSize: '10px'}}>{estSuivi ? '✓' : '+'}</span>
+                            </span>
+                        );
+                    }
+                    return part;
+                });
             };
 
             return (
@@ -46,7 +63,7 @@
                     <div className="post-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <div className="post-author" onClick={() => window.location.href="profil.html?id=" + post.id_user} style={{ cursor: 'pointer' }}>
                             {post.profile_picture ? (
-                                <div className="avatar" style={{ backgroundImage: "url(" + post.profile_picture + ")", backgroundSize: 'cover', backgroundPosition: 'center' }}></div>
+                                <div className="avatar" style={{ backgroundImage: `url(../../${post.profile_picture})`, backgroundSize: 'cover', backgroundPosition: 'center' }}></div>
                             ) : (
                                 <div className="avatar" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', backgroundColor: '#e2e8f0', color: '#475569', fontWeight: 'bold' }}>
                                     {post.pseudo.charAt(0).toUpperCase()}
@@ -73,13 +90,17 @@
                     
                     <div onClick={ouvrirEnGrand} style={{ cursor: 'pointer' }}>
                         <div className="post-content">
-                            <p style={{ whiteSpace: 'pre-wrap' }}>{post.contenu}</p>
+                            <p style={{ whiteSpace: 'pre-wrap', lineHeight: '1.5' }}>{renderTexteAvecHashtags(post.contenu)}</p>
                         </div>
                         
-                        {/* AFFICHER LES IMAGES AVEC CONCATÉNATION SÉCURISÉE */}
-                        {images.length > 0 && (
+                        {/* SÉCURITÉ : L'IMAGE NE S'AFFICHE QUE SI ELLE EXISTE VRAIMENT */}
+                        {images.length > 0 && images[imgIndex] && images[imgIndex].url_fichier && (
                             <div style={{ position: 'relative', marginTop: '12px', marginBottom: '12px', backgroundColor: '#f1f5f9', borderRadius: '8px', overflow: 'hidden', display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '200px' }}>
-                                <img src={"/ConnectHub/" + images[imgIndex].url_fichier} style={{ width: '100%', maxHeight: '450px', objectFit: 'contain' }} />
+                                {images[imgIndex].url_fichier.match(/\.(mp4)$/i) ? (
+                                    <video src={"../../" + images[imgIndex].url_fichier} controls style={{ width: '100%', maxHeight: '450px', objectFit: 'contain' }}></video>
+                                ) : (
+                                    <img src={"../../" + images[imgIndex].url_fichier} style={{ width: '100%', maxHeight: '450px', objectFit: 'contain' }} />
+                                )}
                                 
                                 {images.length > 1 && (
                                     <>
@@ -96,23 +117,22 @@
 
                     {documents.length > 0 && (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '12px' }}>
-                            {documents.map((doc, idx) => (
+                            {documents.map((doc, idx) => doc.url_fichier ? (
                                 <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px', backgroundColor: '#f8f9fa', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
                                     <span style={{ fontSize: '20px' }}>📄</span>
                                     <div style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                         <span style={{ display: 'block', fontSize: '12px', color: '#333', fontWeight: 'bold' }}>{doc.nom_fichier || "Document"}</span>
-                                        <a href={"/ConnectHub/" + doc.url_fichier} target="_blank" rel="noopener noreferrer" style={{ color: '#2563eb', fontWeight: 'bold', textDecoration: 'none', fontSize: '13px' }}>
+                                        <a href={"../../" + doc.url_fichier} target="_blank" rel="noopener noreferrer" style={{ color: '#2563eb', fontWeight: 'bold', textDecoration: 'none', fontSize: '13px' }}>
                                             Télécharger le document
                                         </a>
                                     </div>
                                 </div>
-                            ))}
+                            ) : null)}
                         </div>
                     )}
 
                     <div className="post-footer">
                         <div className="post-actions-left" style={{ display: 'flex', gap: '15px', alignItems: 'center' }}>
-                            {/* AJOUT DES COMPTEURS LIKE ET COMMENTAIRES */}
                             <button onClick={() => handleLike(post.id_post)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '18px', color: isLiked ? '#dc2626' : '#64748b', display: 'flex', alignItems: 'center' }}>
                                 {isLiked ? '❤️' : '🤍'} 
                                 <span style={{ fontSize: '14px', marginLeft: '6px', fontWeight: 'bold', color: '#333' }}>{post.nb_likes || 0}</span>
@@ -122,7 +142,7 @@
                                 <span style={{ fontSize: '14px', marginLeft: '6px', fontWeight: 'bold', color: '#333' }}>{post.nb_commentaires || 0}</span>
                             </button>
                         </div>
-                        <button className="action-btn" onClick={() => handleEnregistrer(post.id_post)} title={isSaved ? "Retirer des favoris" : "Enregistrer"}>
+                        <button className="action-btn" onClick={() => handleEnregistrerClick(post.id_post)} title={isSaved ? "Retirer des favoris" : "Enregistrer dans un dossier"}>
                             {isSaved ? "🚫" : "💾"}
                         </button>
                     </div>
@@ -136,16 +156,23 @@
             const userID = Number(localStorage.getItem("userId") || 0);
 
             const [publications, setPublications] = React.useState([]);
+            const [mesHashtags, setMesHashtags] = React.useState([]); 
+            
             const [savedIds, setSavedIds] = React.useState([]);
             const [myLikes, setMyLikes] = React.useState([]);
             const [notifs, setNotifs] = React.useState(0); 
             const [notifsCloche, setNotifsCloche] = React.useState(0);
-            const [ongletActif, setOngletActif] = React.useState("public");
+            
+            const [ongletActif, setOngletActif] = React.useState("abonnements"); 
             
             const [postCommentaireId, setPostCommentaireId] = React.useState(null);
             const [listeCommentaires, setListeCommentaires] = React.useState([]);
             const [nouveauCommentaire, setNouveauCommentaire] = React.useState("");
             const [loadingCom, setLoadingCom] = React.useState(false);
+
+            const [dossiers, setDossiers] = React.useState([]);
+            const [postASauvegarder, setPostASauvegarder] = React.useState(null);
+            const [nouveauDossierModale, setNouveauDossierModale] = React.useState("");
 
             const lastScrollYRef = React.useRef(0);
             const [isHeaderVisible, setIsHeaderVisible] = React.useState(true);
@@ -156,8 +183,10 @@
                 try {
                     const response = await fetch("../../connecthub-backend/get_publications.php?type=" + ongletActif + "&id_user=" + userID);
                     const data = await response.json();
-                    if (data.success && Array.isArray(data.publications)) setPublications(data.publications);
-                    else setPublications([]);
+                    if (data.success) {
+                        setPublications(Array.isArray(data.publications) ? data.publications : []);
+                        setMesHashtags(Array.isArray(data.mes_hashtags) ? data.mes_hashtags.map(h => h.toLowerCase()) : []);
+                    }
                 } catch (error) {}
             };
 
@@ -170,6 +199,10 @@
                     const resLikes = await fetch("../../connecthub-backend/get_mes_likes.php?id_user=" + userID);
                     const dataLikes = await resLikes.json();
                     if (dataLikes.success) setMyLikes(dataLikes.likes.map(id => Number(id)));
+                    
+                    const resDossiers = await fetch('../../connecthub-backend/gerer_dossier.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'lister', id_user: userID }) });
+                    const dataDossiers = await resDossiers.json();
+                    if(dataDossiers.success) setDossiers(dataDossiers.dossiers);
                 } catch (error) {}
             };
 
@@ -203,11 +236,13 @@
                 return () => window.removeEventListener('scroll', handleScroll);
             }, []);
 
-            const handleEnregistrer = async (id_post) => {
+            const handleHashtagAbo = async (hashtagStr) => {
                 try {
-                    const response = await fetch('../../connecthub-backend/gerer_enregistrement.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_user: userID, id_post: Number(id_post) }) });
-                    const data = await response.json();
-                    if (data.success) setSavedIds(prev => data.action === "supprime" ? prev.filter(id => id !== id_post) : [...prev, id_post]);
+                    const response = await fetch('../../connecthub-backend/gerer_abonnement.php', { 
+                        method: 'POST', headers: { 'Content-Type': 'application/json' }, 
+                        body: JSON.stringify({ id_suiveur: userID, hashtag: hashtagStr }) 
+                    });
+                    if ((await response.json()).success) chargerPublications(); 
                 } catch (error) {}
             };
 
@@ -215,8 +250,39 @@
                 try {
                     const response = await fetch('../../connecthub-backend/gerer_abonnement.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_suiveur: userID, id_suivi: id_cible }) });
                     const data = await response.json();
-                    if (data.success) { alert(data.action === "abonne" ? "Abonnement validé." : data.action === "attente" ? "Demande envoyée." : "Désabonnement effectué."); chargerPublications(); }
+                    if (data.success) { alert(data.action === "abonne" ? "Abonnement validé." : data.action === "attente" ? "Demande en attente." : "Désabonnement effectué."); chargerPublications(); }
                 } catch (error) {}
+            };
+
+            const handleEnregistrerClick = (id_post) => {
+                if (savedIds.includes(Number(id_post))) executerEnregistrement(id_post, null);
+                else setPostASauvegarder(id_post);
+            };
+
+            const executerEnregistrement = async (id_post, id_dossier) => {
+                try {
+                    const response = await fetch('../../connecthub-backend/gerer_enregistrement.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_user: userID, id_post: Number(id_post), id_dossier: id_dossier }) });
+                    const data = await response.json();
+                    if (data.success) {
+                        setSavedIds(prev => data.action === "supprime" ? prev.filter(id => id !== id_post) : [...prev, id_post]);
+                        setPostASauvegarder(null); 
+                    }
+                } catch (error) {}
+            };
+
+            const handleCreerDossierDirect = async (e) => {
+                e.preventDefault();
+                if(!nouveauDossierModale.trim()) return;
+                try {
+                    const res = await fetch('../../connecthub-backend/gerer_dossier.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'creer', id_user: userID, nom_dossier: nouveauDossierModale.trim() }) });
+                    const data = await res.json();
+                    if(data.success) {
+                        executerEnregistrement(postASauvegarder, data.id_dossier);
+                        setNouveauDossierModale("");
+                        const resD = await fetch('../../connecthub-backend/gerer_dossier.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'lister', id_user: userID }) });
+                        if((await resD.clone().json()).success) setDossiers((await resD.json()).dossiers);
+                    }
+                } catch(e) {}
             };
 
             const handleSupprimer = async (id_post) => {
@@ -240,10 +306,7 @@
                 try {
                     const response = await fetch('../../connecthub-backend/gerer_interaction.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_user: userID, id_post: id_post, action: 'like' }) });
                     const data = await response.json();
-                    if(data.success) {
-                        setMyLikes(prev => data.liked ? [...prev, id_post] : prev.filter(id => id !== id_post));
-                        chargerPublications(); // Recharge pour afficher le bon nombre de likes
-                    }
+                    if(data.success) { setMyLikes(prev => data.liked ? [...prev, id_post] : prev.filter(id => id !== id_post)); chargerPublications(); }
                 } catch(e) {}
             };
 
@@ -263,11 +326,7 @@
                 if(!nouveauCommentaire.trim()) return;
                 try {
                     const response = await fetch('../../connecthub-backend/gerer_interaction.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_user: userID, id_post: postCommentaireId, action: 'commentaire', contenu: nouveauCommentaire }) });
-                    if((await response.json()).success) { 
-                        setNouveauCommentaire(""); 
-                        ouvrirCommentaires(postCommentaireId); 
-                        chargerPublications(); // Recharge pour le compteur
-                    }
+                    if((await response.json()).success) { setNouveauCommentaire(""); ouvrirCommentaires(postCommentaireId); chargerPublications(); }
                 } catch(e) {}
             };
 
@@ -275,10 +334,7 @@
                 if(!window.confirm("Supprimer ce commentaire ?")) return;
                 try {
                     const res = await fetch('../../connecthub-backend/supprimer_interaction.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_interaction: id_interaction, id_user: userID }) });
-                    if((await res.json()).success) {
-                        ouvrirCommentaires(postCommentaireId);
-                        chargerPublications();
-                    }
+                    if((await res.json()).success) { ouvrirCommentaires(postCommentaireId); chargerPublications(); }
                 } catch(e) {}
             };
 
@@ -312,29 +368,75 @@
                     <div style={{ height: '110px' }}></div>
 
                     <nav className="tabs">
-                        <button className={`tab ${ongletActif === "abonnements" ? "active" : ""}`} onClick={() => setOngletActif("abonnements")}>⭐ Abonnements</button>
-                        <button className={`tab ${ongletActif === "public" ? "active" : ""}`} onClick={() => setOngletActif("public")}>🌍 Fil Global</button>
+                        <button className={`tab ${ongletActif === "abonnements" ? "active" : ""}`} onClick={() => setOngletActif("abonnements")}>⭐ Pour Toi (Abonnements)</button>
+                        <button className={`tab ${ongletActif === "public" ? "active" : ""}`} onClick={() => setOngletActif("public")}>🌍 Fil Global (Découvrir)</button>
                     </nav>
 
                     <main className="feed">
                         {publications.length === 0 ? (
-                            <div style={{ textAlign: 'center', color: '#888', marginTop: '40px' }}>
-                                <p style={{ fontSize: '40px', margin: '0 0 10px 0' }}>🍃</p>
-                                <p>{ongletActif === "abonnements" ? "Vous ne suivez personne ou aucun contenu." : "Aucune publication pour le moment."}</p>
+                            <div style={{ textAlign: 'center', padding: '40px 20px' }}>
+                                {ongletActif === "abonnements" ? (
+                                    <>
+                                        <p style={{ fontSize: '50px', margin: '0 0 10px 0' }}>🍃</p>
+                                        <h3 style={{ color: '#0f172a', marginBottom: '10px' }}>Votre fil est vide</h3>
+                                        <p style={{ color: '#64748b', fontSize: '14px', lineHeight: '1.5', marginBottom: '25px' }}>
+                                            Vous n'êtes abonné à aucun utilisateur ni aucun hashtag, ou ils n'ont rien publié récemment.
+                                        </p>
+                                        <button onClick={() => setOngletActif("public")} style={{ padding: '12px 25px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: '25px', fontWeight: 'bold', fontSize: '15px', cursor: 'pointer' }}>
+                                            🌍 Découvrir des publications
+                                        </button>
+                                    </>
+                                ) : (
+                                    <p style={{ color: '#888' }}>Aucune publication pour le moment.</p>
+                                )}
                             </div>
                         ) : (
-                            publications.map(post => (
-                                <PostCard 
-                                    key={post.id_post} post={post} userID={userID} ongletActif={ongletActif} 
-                                    savedIds={savedIds} myLikes={myLikes} handleAbonnement={handleAbonnement} 
-                                    handleSupprimer={handleSupprimer} handleSignaler={handleSignaler} 
-                                    handleLike={handleLike} ouvrirCommentaires={ouvrirCommentaires} handleEnregistrer={handleEnregistrer} 
-                                />
-                            ))
+                            <>
+                                {publications.map(post => (
+                                    <PostCard 
+                                        key={post.id_post} post={post} userID={userID} ongletActif={ongletActif} 
+                                        savedIds={savedIds} myLikes={myLikes} mesHashtags={mesHashtags} 
+                                        handleAbonnement={handleAbonnement} handleHashtagAbo={handleHashtagAbo}
+                                        handleSupprimer={handleSupprimer} handleSignaler={handleSignaler} 
+                                        handleLike={handleLike} ouvrirCommentaires={ouvrirCommentaires} handleEnregistrerClick={handleEnregistrerClick} 
+                                    />
+                                ))}
+                                
+                                {ongletActif === "abonnements" && publications.length > 0 && (
+                                    <div style={{ textAlign: 'center', padding: '20px 0 40px 0' }}>
+                                        <p style={{ color: '#64748b', fontSize: '13px', marginBottom: '15px' }}>Vous avez vu toutes les publications de vos abonnements.</p>
+                                        <button onClick={() => setOngletActif("public")} style={{ padding: '10px 20px', backgroundColor: '#f1f5f9', color: '#0f172a', border: '1px solid #cbd5e1', borderRadius: '20px', fontWeight: 'bold', cursor: 'pointer' }}>
+                                            🌍 Voir les autres publications
+                                        </button>
+                                    </div>
+                                )}
+                            </>
                         )}
                     </main>
 
-                    {/* MODAL DES COMMENTAIRES */}
+                    {postASauvegarder && (
+                        <div className="modal-overlay" onClick={() => setPostASauvegarder(null)}>
+                            <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxHeight: '80vh', display: 'flex', flexDirection: 'column' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #eee', paddingBottom: '10px', marginBottom: '15px' }}>
+                                    <h3 style={{ margin: 0 }}>Enregistrer dans...</h3>
+                                    <button onClick={() => setPostASauvegarder(null)} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>✖</button>
+                                </div>
+                                <div style={{ overflowY: 'auto', marginBottom: '15px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                    <button onClick={() => executerEnregistrement(postASauvegarder, null)} style={{ padding: '12px', textAlign: 'left', backgroundColor: '#f1f5f9', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }}>📁 Non classé</button>
+                                    {dossiers.map(d => (
+                                        <button key={d.id_dossier} onClick={() => executerEnregistrement(postASauvegarder, d.id_dossier)} style={{ padding: '12px', textAlign: 'left', backgroundColor: '#f1f5f9', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }}>📁 {d.nom_dossier}</button>
+                                    ))}
+                                </div>
+                                <div style={{ borderTop: '1px solid #eee', paddingTop: '15px' }}>
+                                    <form onSubmit={handleCreerDossierDirect} style={{ display: 'flex', gap: '10px' }}>
+                                        <input type="text" placeholder="Nouveau dossier..." value={nouveauDossierModale} onChange={e => setNouveauDossierModale(e.target.value)} required style={{ flex: 1, padding: '10px', borderRadius: '8px', border: '1px solid #ccc' }} />
+                                        <button type="submit" style={{ padding: '10px 15px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' }}>Créer</button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
                     {postCommentaireId && (
                         <div className="modal-overlay" onClick={() => setPostCommentaireId(null)}>
                             <div className="modal-content" onClick={e => e.stopPropagation()} style={{ height: '70vh', display: 'flex', flexDirection: 'column' }}>
@@ -365,8 +467,8 @@
 
                     <nav className="bottom-nav">
                         <button className="nav-icon active-nav" onClick={() => window.location.href = "home.html"}>🏠</button>
-                        <button className="nav-icon-search" onClick={()=> window.location.href = "recherche.html"}>🔍</button>
-                        <button className="nav-add-btn" onClick={() => setIsModalOpen(true)}>➕</button>
+                        <button className="nav-icon" onClick={()=> window.location.href = "recherche.html"}>🔍</button>
+                        <button className="nav-icon" onClick={()=> window.location.href = "nouvelle_publication.html"}>➕</button>
                         <button className="nav-icon" onClick={() => window.location.href = "conversation.html"} style={{ position: 'relative' }}>
                             💬 {notifs > 0 && <span style={{ position: 'absolute', top: '-4px', right: '-4px', backgroundColor: '#dc2626', color: 'white', fontSize: '10px', fontWeight: 'bold', borderRadius: '50%', width: '16px', height: '16px', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>{notifs}</span>}
                         </button>

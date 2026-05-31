@@ -20,10 +20,10 @@
             let documents = [];
             
             if (post.medias && post.medias.length > 0) {
-                images = post.medias.filter(m => m.type_media === 'image' || m.type_media === 'photo' || m.url_fichier.match(/\.(jpeg|jpg|gif|png)$/i));
-                documents = post.medias.filter(m => m.type_media === 'document' || (!m.type_media && !m.url_fichier.match(/\.(jpeg|jpg|gif|png)$/i)));
+                images = post.medias.filter(m => m.url_fichier && (m.type_media === 'image' || m.type_media === 'video' || m.type_media === 'photo' || m.url_fichier.match(/\.(jpeg|jpg|gif|png|webp|bmp)$/i)));
+                documents = post.medias.filter(m => m.url_fichier && (m.type_media === 'document' || (!m.type_media && !m.url_fichier.match(/\.(jpeg|jpg|gif|png|webp|bmp)$/i))));
             } else if (post.url_fichier) {
-                if (post.type_media === 'photo' || post.url_fichier.match(/\.(jpeg|jpg|gif|png)$/i)) {
+                if (post.type_media === 'photo' || post.url_fichier.match(/\.(jpeg|jpg|gif|png|webp|bmp)$/i)) {
                     images.push({ url_fichier: post.url_fichier });
                 } else {
                     documents.push({ url_fichier: post.url_fichier, nom_fichier: "Document joint" });
@@ -33,9 +33,7 @@
             const nextImage = (e) => { e.stopPropagation(); if (imgIndex < images.length - 1) setImgIndex(imgIndex + 1); };
             const prevImage = (e) => { e.stopPropagation(); if (imgIndex > 0) setImgIndex(imgIndex - 1); };
 
-            const ouvrirEnGrand = () => {
-                window.location.href = "post.html?id_post=" + post.id_post;
-            };
+            const ouvrirEnGrand = () => { window.location.href = "post.html?id_post=" + post.id_post; };
 
             return (
                 <article className="post" style={{ marginBottom: '15px', backgroundColor: 'white', borderRadius: '10px', padding: '15px', border: '1px solid #eee' }}>
@@ -53,13 +51,16 @@
                     </div>
                     
                     <div onClick={ouvrirEnGrand} style={{ cursor: 'pointer' }}>
-                        <div className="post-content">
-                            <p style={{ margin: 0, fontSize: '14px', whiteSpace: 'pre-wrap' }}>{post.contenu}</p>
-                        </div>
+                        <div className="post-content"><p style={{ margin: 0, fontSize: '14px', whiteSpace: 'pre-wrap' }}>{post.contenu}</p></div>
                         
-                        {images.length > 0 && (
+                        {/* SÉCURITÉ : Ne s'affiche que si l'URL de l'image n'est pas vide */}
+                        {images.length > 0 && images[imgIndex] && images[imgIndex].url_fichier && (
                             <div style={{ position: 'relative', marginTop: '12px', marginBottom: '12px', backgroundColor: '#f1f5f9', borderRadius: '8px', overflow: 'hidden', display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '150px' }}>
-                                <img src={"/ConnectHub/" + images[imgIndex].url_fichier} style={{ width: '100%', maxHeight: '300px', objectFit: 'contain' }} />
+                                {images[imgIndex].url_fichier.match(/\.(mp4)$/i) ? (
+                                    <video src={"../../" + images[imgIndex].url_fichier} controls style={{ width: '100%', maxHeight: '300px', objectFit: 'contain' }}></video>
+                                ) : (
+                                    <img src={"../../" + images[imgIndex].url_fichier} style={{ width: '100%', maxHeight: '300px', objectFit: 'contain' }} />
+                                )}
                                 {images.length > 1 && (
                                     <>
                                         <button onClick={prevImage} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', backgroundColor: 'rgba(0,0,0,0.6)', color: 'white', border: 'none', borderRadius: '50%', width: '30px', height: '30px', cursor: 'pointer', display: imgIndex === 0 ? 'none' : 'block' }}>❮</button>
@@ -75,25 +76,30 @@
 
                     {documents.length > 0 && (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '10px' }}>
-                            {documents.map((doc, idx) => (
+                            {documents.map((doc, idx) => doc.url_fichier ? (
                                 <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '8px', backgroundColor: '#f8f9fa', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
                                     <span style={{ fontSize: '18px' }}>📄</span>
                                     <div style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                         <span style={{ display: 'block', fontSize: '11px', color: '#333', fontWeight: 'bold' }}>{doc.nom_fichier || "Document"}</span>
-                                        <a href={"/ConnectHub/" + doc.url_fichier} target="_blank" rel="noopener noreferrer" style={{ color: '#2563eb', fontWeight: 'bold', textDecoration: 'none', fontSize: '12px' }}>Télécharger</a>
+                                        <a href={"../../" + doc.url_fichier} target="_blank" rel="noopener noreferrer" style={{ color: '#2563eb', fontWeight: 'bold', textDecoration: 'none', fontSize: '12px' }}>Télécharger</a>
                                     </div>
                                 </div>
-                            ))}
+                            ) : null)}
                         </div>
                     )}
 
-                    {/* NOUVEAU : COMPTEURS DE LIKES ET COMS SUR LE PROFIL */}
                     <div style={{ display: 'flex', gap: '15px', alignItems: 'center', marginTop: '15px', paddingTop: '10px', borderTop: '1px solid #eee' }}>
                         <span style={{ fontSize: '16px', color: '#64748b', display: 'flex', alignItems: 'center', cursor: 'pointer' }} onClick={ouvrirEnGrand}>
-                            ❤️ <span style={{ fontSize: '13px', marginLeft: '6px', fontWeight: 'bold', color: '#333' }}>{post.nb_likes || 0}</span>
+                            {Number(post.nb_likes) > 0 ? '❤️' : '🤍'} 
+                            <span style={{ fontSize: '13px', marginLeft: '6px', fontWeight: 'bold', color: Number(post.nb_likes) > 0 ? '#dc2626' : '#64748b' }}>
+                                {post.nb_likes || 0}
+                            </span>
                         </span>
                         <span style={{ fontSize: '16px', color: '#64748b', display: 'flex', alignItems: 'center', cursor: 'pointer' }} onClick={ouvrirEnGrand}>
-                            💬 <span style={{ fontSize: '13px', marginLeft: '6px', fontWeight: 'bold', color: '#333' }}>{post.nb_commentaires || 0}</span>
+                            {Number(post.nb_commentaires) > 0 ? '💬' : '🗨️'} 
+                            <span style={{ fontSize: '13px', marginLeft: '6px', fontWeight: 'bold', color: Number(post.nb_commentaires) > 0 ? '#2563eb' : '#64748b' }}>
+                                {post.nb_commentaires || 0}
+                            </span>
                         </span>
                     </div>
                 </article>
@@ -151,7 +157,10 @@
                         if ((await resSaved.clone().json()).success) setSavedPosts((await resSaved.json()).posts || []);
 
                         const resAbos = await fetch("../../connecthub-backend/get_mes_abonnements_liste.php?id_user=" + monId);
-                        if ((await resAbos.clone().json()).success) { const d = await resAbos.json(); setMesAbonnements({ users: d.users, hashtags: d.hashtags }); }
+                        if ((await resAbos.clone().json()).success) { 
+                            const d = await resAbos.json(); 
+                            setMesAbonnements({ users: d.users || [], hashtags: d.hashtags || [] }); 
+                        }
                     } else {
                         const resRel = await fetch("../../connecthub-backend/check_relation.php?id_suiveur=" + monId + "&id_suivi=" + targetId);
                         if ((await resRel.clone().json()).success) setStatutAbo((await resRel.json()).statut);
@@ -211,35 +220,53 @@
                     <main style={{ flex: 1, overflowY: 'auto' }}>
                         {loading ? <p style={{ textAlign: 'center', marginTop: '50px' }}>Chargement...</p> : erreur ? <p style={{ textAlign: 'center', color: 'red' }}>{erreur}</p> : (
                             <div>
-                                <div style={{ backgroundColor: 'white', padding: '20px', textAlign: 'center', borderBottom: '1px solid #eee' }}>
-                                    {user.profile_picture ? (
-                                        <div style={{ width: '100px', height: '100px', borderRadius: '50%', margin: '0 auto 10px', backgroundImage: "url(" + user.profile_picture + ")", backgroundSize: 'cover', backgroundPosition: 'center' }}></div>
-                                    ) : (
-                                        <div style={{ width: '100px', height: '100px', backgroundColor: '#2563eb', color: 'white', borderRadius: '50%', display: 'inline-flex', justifyContent: 'center', alignItems: 'center', fontSize: '40px', fontWeight: 'bold', margin: '0 auto 10px' }}>{user.pseudo.charAt(0).toUpperCase()}</div>
-                                    )}
-                                    <h2 style={{ margin: '0 0 5px 0', fontSize: '22px' }}>
+                                <div style={{ backgroundColor: 'white', padding: '20px', borderBottom: '1px solid #eee' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '15px' }}>
+                                        {user.profile_picture ? (
+                                            <div style={{ width: '80px', height: '80px', borderRadius: '50%', backgroundImage: `url(../../${user.profile_picture})`, backgroundSize: 'cover', backgroundPosition: 'center', border: '2px solid #eee' }}></div>
+                                        ) : (
+                                            <div style={{ width: '80px', height: '80px', backgroundColor: '#2563eb', color: 'white', borderRadius: '50%', display: 'flex', justifyContent: 'center', alignItems: 'center', fontSize: '32px', fontWeight: 'bold' }}>{user.pseudo.charAt(0).toUpperCase()}</div>
+                                        )}
+
+                                        <div style={{ display: 'flex', gap: '25px', paddingRight: '10px' }}>
+                                            <div style={{ textAlign: 'center' }}>
+                                                <span style={{ display: 'block', fontSize: '20px', fontWeight: '900', color: '#0f172a' }}>{posts.length}</span>
+                                                <span style={{ fontSize: '12px', color: '#64748b' }}>Posts</span>
+                                            </div>
+                                            <div style={{ textAlign: 'center' }}>
+                                                <span style={{ display: 'block', fontSize: '20px', fontWeight: '900', color: '#0f172a' }}>{user.nb_abonnes || 0}</span>
+                                                <span style={{ fontSize: '12px', color: '#64748b' }}>Abonnés</span>
+                                            </div>
+                                            <div style={{ textAlign: 'center' }}>
+                                                <span style={{ display: 'block', fontSize: '20px', fontWeight: '900', color: '#0f172a' }}>{user.nb_abonnements || 0}</span>
+                                                <span style={{ fontSize: '12px', color: '#64748b' }}>Suivis</span>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <h2 style={{ margin: '0 0 5px 0', fontSize: '18px' }}>
                                         {user.pseudo} 
-                                        {user.grade_certification === 'expert' && <span title="Prof / Expert" style={{marginLeft: '8px', fontSize: '20px'}}>🎓</span>}
-                                        {user.grade_certification === 'passionne' && <span title="Étudiant Passionné" style={{marginLeft: '8px', fontSize: '20px'}}>🌟</span>}
-                                        {compteProtege && <span title="Compte privé" style={{fontSize: '18px', marginLeft: '5px'}}>🔒</span>}
+                                        {user.grade_certification === 'expert' && <span title="Prof / Expert" style={{marginLeft: '5px', fontSize: '16px'}}>🎓</span>}
+                                        {user.grade_certification === 'passionne' && <span title="Étudiant Passionné" style={{marginLeft: '5px', fontSize: '16px'}}>🌟</span>}
+                                        {compteProtege && <span title="Compte privé" style={{fontSize: '16px', marginLeft: '5px'}}>🔒</span>}
                                     </h2>
-                                    <p style={{ margin: '0 0 10px 0', color: '#64748b', fontSize: '14px' }}>🎓 {user.universite || "Université non renseignée"}</p>
-                                    <p style={{ margin: '0 0 20px 0', color: '#333', fontSize: '14px' }}>{user.bio || "Aucune biographie pour le moment."}</p>
+                                    <p style={{ margin: '0 0 8px 0', color: '#64748b', fontSize: '13px' }}>🏫 {user.universite || "Université non renseignée"}</p>
+                                    <p style={{ margin: '0 0 15px 0', color: '#333', fontSize: '14px' }}>{user.bio || "Aucune biographie."}</p>
 
                                     {cEstMoi ? (
-                                        <button onClick={() => window.location.href="parametres.html"} style={{ padding: '8px 25px', backgroundColor: '#f1f5f9', color: '#0f172a', border: '1px solid #cbd5e1', borderRadius: '25px', fontWeight: 'bold', cursor: 'pointer' }}>Éditer mon profil</button>
+                                        <button onClick={() => window.location.href="parametres.html"} style={{ width: '100%', padding: '8px 0', backgroundColor: '#f1f5f9', color: '#0f172a', border: '1px solid #cbd5e1', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer', marginTop: '10px' }}>Modifier le profil</button>
                                     ) : accesAutorise ? (
-                                        <button onClick={() => window.location.href="conversation.html"} style={{ padding: '8px 25px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: '25px', fontWeight: 'bold', cursor: 'pointer' }}>Envoyer un message</button>
+                                        <button onClick={() => window.location.href="conversation.html"} style={{ width: '100%', padding: '8px 0', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer', marginTop: '10px' }}>Envoyer un message</button>
                                     ) : (
-                                        <button disabled style={{ padding: '8px 25px', backgroundColor: '#f1f5f9', color: '#94a3b8', border: '1px solid #e2e8f0', borderRadius: '25px', fontWeight: 'bold', cursor: 'not-allowed' }}>🔒 Message impossible</button>
+                                        <button disabled style={{ width: '100%', padding: '8px 0', backgroundColor: '#f1f5f9', color: '#94a3b8', border: '1px solid #e2e8f0', borderRadius: '8px', fontWeight: 'bold', cursor: 'not-allowed', marginTop: '10px' }}>🔒 Profil Privé</button>
                                     )}
                                 </div>
 
                                 {cEstMoi && (
                                     <nav style={{ display: 'flex', backgroundColor: 'white', borderBottom: '1px solid #eee' }}>
-                                        <button onClick={() => setOngletProfil("mes_posts")} style={{ flex: 1, padding: '10px', border: 'none', background: 'none', fontWeight: 'bold', borderBottom: ongletProfil === "mes_posts" ? '3px solid black' : 'none', color: ongletProfil === "mes_posts" ? 'black' : '#888', cursor: 'pointer', fontSize: '12px' }}>Posts</button>
-                                        <button onClick={() => setOngletProfil("enregistres")} style={{ flex: 1, padding: '10px', border: 'none', background: 'none', fontWeight: 'bold', borderBottom: ongletProfil === "enregistres" ? '3px solid black' : 'none', color: ongletProfil === "enregistres" ? 'black' : '#888', cursor: 'pointer', fontSize: '12px' }}>Favoris</button>
-                                        <button onClick={() => setOngletProfil("abonnements")} style={{ flex: 1, padding: '10px', border: 'none', background: 'none', fontWeight: 'bold', borderBottom: ongletProfil === "abonnements" ? '3px solid black' : 'none', color: ongletProfil === "abonnements" ? 'black' : '#888', cursor: 'pointer', fontSize: '12px' }}>Mes Abos</button>
+                                        <button onClick={() => setOngletProfil("mes_posts")} style={{ flex: 1, padding: '10px', border: 'none', background: 'none', fontWeight: 'bold', borderBottom: ongletProfil === "mes_posts" ? '2px solid black' : 'none', color: ongletProfil === "mes_posts" ? 'black' : '#888', cursor: 'pointer', fontSize: '13px' }}>Posts</button>
+                                        <button onClick={() => setOngletProfil("enregistres")} style={{ flex: 1, padding: '10px', border: 'none', background: 'none', fontWeight: 'bold', borderBottom: ongletProfil === "enregistres" ? '2px solid black' : 'none', color: ongletProfil === "enregistres" ? 'black' : '#888', cursor: 'pointer', fontSize: '13px' }}>Favoris</button>
+                                        <button onClick={() => setOngletProfil("abonnements")} style={{ flex: 1, padding: '10px', border: 'none', background: 'none', fontWeight: 'bold', borderBottom: ongletProfil === "abonnements" ? '2px solid black' : 'none', color: ongletProfil === "abonnements" ? 'black' : '#888', cursor: 'pointer', fontSize: '13px' }}>Mes Abos</button>
                                     </nav>
                                 )}
 
@@ -254,9 +281,20 @@
                                             <div>
                                                 <h3 style={{ fontSize: '14px', marginBottom: '10px' }}>Utilisateurs suivis</h3>
                                                 {mesAbonnements.users.length === 0 ? <p style={{ fontSize: '13px', color: '#888' }}>Aucun utilisateur suivi.</p> : mesAbonnements.users.map(u => (
-                                                    <div key={u.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '10px', backgroundColor: 'white', border: '1px solid #eee', borderRadius: '8px', marginBottom: '8px' }}>
-                                                        <span style={{ fontWeight: 'bold' }}>@{u.pseudo} {u.statut === 'attente' && <span style={{fontSize:'10px', color:'#f59e0b'}}>(En attente)</span>}</span>
+                                                    <div key={u.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '10px', backgroundColor: 'white', border: '1px solid #eee', borderRadius: '8px', marginBottom: '8px', alignItems: 'center' }}>
+                                                        <span style={{ fontWeight: 'bold', cursor: 'pointer' }} onClick={() => window.location.href="profil.html?id=" + u.id}>
+                                                            @{u.pseudo} {u.statut === 'attente' && <span style={{fontSize:'10px', color:'#f59e0b'}}>(En attente)</span>}
+                                                        </span>
                                                         <button onClick={() => desabonner(u.id, 'user')} style={{ background: 'none', border: 'none', color: '#dc2626', cursor: 'pointer', fontWeight: 'bold', fontSize: '12px' }}>Retirer</button>
+                                                    </div>
+                                                ))}
+
+                                                {/* NOUVEAU : AFFICHAGE DES HASHTAGS SUIVIS */}
+                                                <h3 style={{ fontSize: '14px', marginBottom: '10px', marginTop: '20px' }}>Hashtags suivis</h3>
+                                                {mesAbonnements.hashtags.length === 0 ? <p style={{ fontSize: '13px', color: '#888' }}>Aucun hashtag suivi.</p> : mesAbonnements.hashtags.map((h, idx) => (
+                                                    <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', padding: '10px', backgroundColor: 'white', border: '1px solid #eee', borderRadius: '8px', marginBottom: '8px', alignItems: 'center' }}>
+                                                        <span style={{ fontWeight: 'bold', color: '#2563eb' }}>#{h}</span>
+                                                        <button onClick={() => desabonner(h, 'hashtag')} style={{ background: 'none', border: 'none', color: '#dc2626', cursor: 'pointer', fontWeight: 'bold', fontSize: '12px' }}>Retirer</button>
                                                     </div>
                                                 ))}
                                             </div>

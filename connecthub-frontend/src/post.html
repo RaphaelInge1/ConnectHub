@@ -21,6 +21,8 @@
             const [post, setPost] = React.useState(null);
             const [commentaires, setCommentaires] = React.useState([]);
             const [nouveauCommentaire, setNouveauCommentaire] = React.useState("");
+            
+            const [imgIndex, setImgIndex] = React.useState(0);
 
             const chargerPost = async () => {
                 if (!id_post) return window.location.href = "home.html";
@@ -63,7 +65,25 @@
                 } catch(e) {}
             };
 
-            if (!post) return <div style={{padding:'20px', textAlign:'center'}}>Chargement...</div>;
+            if (!post) return <div style={{padding:'20px', textAlign:'center', fontWeight:'bold', color:'#2563eb'}}>Chargement du post...</div>;
+
+            // Tri des médias
+            let images = [];
+            let documents = [];
+            
+            if (post.medias && post.medias.length > 0) {
+                images = post.medias.filter(m => m.type_media === 'image' || m.type_media === 'video' || m.type_media === 'photo' || m.url_fichier.match(/\.(jpeg|jpg|gif|png|webp|bmp)$/i));
+                documents = post.medias.filter(m => m.type_media === 'document' || (!m.type_media && !m.url_fichier.match(/\.(jpeg|jpg|gif|png|webp|bmp)$/i)));
+            } else if (post.url_fichier) {
+                if (post.type_media === 'photo' || post.url_fichier.match(/\.(jpeg|jpg|gif|png|webp|bmp)$/i)) {
+                    images.push({ url_fichier: post.url_fichier });
+                } else {
+                    documents.push({ url_fichier: post.url_fichier, nom_fichier: "Document joint" });
+                }
+            }
+
+            const nextImage = (e) => { e.stopPropagation(); if (imgIndex < images.length - 1) setImgIndex(imgIndex + 1); };
+            const prevImage = (e) => { e.stopPropagation(); if (imgIndex > 0) setImgIndex(imgIndex - 1); };
 
             return (
                 <div className="app-container" style={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
@@ -74,21 +94,60 @@
 
                     <main style={{ flex: 1, overflowY: 'auto', padding: '15px' }}>
                         <article className="post" style={{ marginBottom: '20px', padding: '15px', backgroundColor: 'white', borderRadius: '12px', border: '1px solid #eee' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', marginBottom: '15px' }}>
-                                <div style={{ width: '40px', height: '40px', borderRadius: '50%', backgroundColor: '#2563eb', color: 'white', display: 'flex', justifyContent: 'center', alignItems: 'center', fontWeight: 'bold', marginRight: '10px' }}>
-                                    {post.pseudo.charAt(0).toUpperCase()}
-                                </div>
-                                <span style={{ fontWeight: 'bold' }}>@{post.pseudo}</span>
+                            <div style={{ display: 'flex', alignItems: 'center', marginBottom: '15px', cursor: 'pointer' }} onClick={() => window.location.href="profil.html?id=" + post.id_user}>
+                                {post.profile_picture ? (
+                                    <div style={{ width: '40px', height: '40px', borderRadius: '50%', marginRight: '10px', backgroundImage: "url(../../" + post.profile_picture + ")", backgroundSize: 'cover', backgroundPosition: 'center' }}></div>
+                                ) : (
+                                    <div style={{ width: '40px', height: '40px', borderRadius: '50%', backgroundColor: '#2563eb', color: 'white', display: 'flex', justifyContent: 'center', alignItems: 'center', fontWeight: 'bold', marginRight: '10px' }}>
+                                        {post.pseudo.charAt(0).toUpperCase()}
+                                    </div>
+                                )}
+                                <span style={{ fontWeight: 'bold' }}>
+                                    @{post.pseudo}
+                                    {post.grade_certification === 'expert' && <span title="Prof / Expert" style={{marginLeft: '5px'}}>🎓</span>}
+                                    {post.grade_certification === 'passionne' && <span title="Étudiant Passionné" style={{marginLeft: '5px'}}>🌟</span>}
+                                </span>
                             </div>
                             <p style={{ fontSize: '16px', whiteSpace: 'pre-wrap' }}>{post.contenu}</p>
                             
-                            {post.url_fichier && (
-                                <div style={{ marginTop: '15px' }}>
-                                    {(post.type_media === 'photo' || post.url_fichier.match(/\.(jpeg|jpg|gif|png)$/i)) ? (
-                                        <img src={`../../connecthub-backend/${post.url_fichier}`} style={{ width: '100%', borderRadius: '8px' }} />
+                            {/* LE CARROUSEL D'IMAGES */}
+                            {images.length > 0 && (
+                                <div style={{ position: 'relative', marginTop: '12px', marginBottom: '12px', backgroundColor: '#f1f5f9', borderRadius: '8px', overflow: 'hidden', display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '200px' }}>
+                                    
+                                    {/* Si c'est une vidéo MP4 on affiche une balise vidéo, sinon image */}
+                                    {images[imgIndex].url_fichier.match(/\.(mp4)$/i) ? (
+                                        <video src={"../../" + images[imgIndex].url_fichier} controls style={{ width: '100%', maxHeight: '450px', objectFit: 'contain' }}></video>
                                     ) : (
-                                        <a href={`../../connecthub-backend/${post.url_fichier}`} target="_blank" style={{ color: '#2563eb', fontWeight: 'bold', textDecoration: 'none' }}>📄 Voir le document joint</a>
+                                        <img src={"../../" + images[imgIndex].url_fichier} style={{ width: '100%', maxHeight: '450px', objectFit: 'contain' }} />
                                     )}
+                                    
+                                    {images.length > 1 && (
+                                        <>
+                                            <button onClick={prevImage} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', backgroundColor: 'rgba(0,0,0,0.6)', color: 'white', border: 'none', borderRadius: '50%', width: '35px', height: '35px', cursor: 'pointer', display: imgIndex === 0 ? 'none' : 'block' }}>❮</button>
+                                            <button onClick={nextImage} style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', backgroundColor: 'rgba(0,0,0,0.6)', color: 'white', border: 'none', borderRadius: '50%', width: '35px', height: '35px', cursor: 'pointer', display: imgIndex === images.length - 1 ? 'none' : 'block' }}>❯</button>
+                                            
+                                            <div style={{ position: 'absolute', top: '10px', right: '10px', backgroundColor: 'rgba(0,0,0,0.75)', color: 'white', padding: '4px 10px', borderRadius: '15px', fontSize: '12px', fontWeight: 'bold' }}>
+                                                {imgIndex + 1} / {images.length}
+                                            </div>
+                                        </>
+                                    )}
+                                </div>
+                            )}
+
+                            {/* LA LISTE DES FICHIERS JOINTS */}
+                            {documents.length > 0 && (
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '12px' }}>
+                                    {documents.map((doc, idx) => (
+                                        <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px', backgroundColor: '#f8f9fa', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                                            <span style={{ fontSize: '20px' }}>📄</span>
+                                            <div style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                                <span style={{ display: 'block', fontSize: '12px', color: '#333', fontWeight: 'bold' }}>{doc.nom_fichier || "Document"}</span>
+                                                <a href={"../../" + doc.url_fichier} target="_blank" rel="noopener noreferrer" style={{ color: '#2563eb', fontWeight: 'bold', textDecoration: 'none', fontSize: '13px' }}>
+                                                    Télécharger le document
+                                                </a>
+                                            </div>
+                                        </div>
+                                    ))}
                                 </div>
                             )}
                         </article>

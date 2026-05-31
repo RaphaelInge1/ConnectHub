@@ -16,11 +16,11 @@ if (!empty($_FILES['diplome']) && $_FILES['diplome']['error'] == UPLOAD_ERR_OK) 
     $fileExtension = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
     $newFileName = md5(time() . $fileName) . '_diplome.' . $fileExtension;
 
-    $uploadFileDir = '../../uploads_diplomes/';
+    $uploadFileDir = '../uploads_diplomes/';
     if (!is_dir($uploadFileDir)) mkdir($uploadFileDir, 0755, true);
     
     if (move_uploaded_file($fileTmpPath, $uploadFileDir . $newFileName)) {
-        $document_url = '../../uploads_diplomes/' . $newFileName;
+        $document_url = '../uploads_diplomes/' . $newFileName;
     }
 }
 
