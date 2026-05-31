@@ -166,11 +166,17 @@
                                 </div>
                             ))}
                         </div>
+                        {Number(post.coms_actifs) !== 0 ? (
+                            <form onSubmit={envoyerCommentaire} style={{ display: 'flex', gap: '10px', marginBottom: '30px' }}>
+                                <input type="text" placeholder="Ajouter un commentaire..." value={nouveauCommentaire} onChange={e => setNouveauCommentaire(e.target.value)} required style={{ flex: 1, padding: '12px', borderRadius: '25px', border: '1px solid #ccc' }} />
+                                <button type="submit" style={{ padding: '10px 20px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: '25px', fontWeight: 'bold' }}>Envoyer</button>
+                            </form>
+                        ) : (
+                            <div style={{ padding: '15px', backgroundColor: '#f1f5f9', color: '#64748b', textAlign: 'center', borderRadius: '8px', fontWeight: 'bold', marginBottom: '30px' }}>
+                                🚫 L'auteur a désactivé les commentaires pour cette publication.
+                            </div>
+                        )}
 
-                        <form onSubmit={envoyerCommentaire} style={{ display: 'flex', gap: '10px', marginBottom: '30px' }}>
-                            <input type="text" placeholder="Ajouter un commentaire..." value={nouveauCommentaire} onChange={e => setNouveauCommentaire(e.target.value)} required style={{ flex: 1, padding: '12px', borderRadius: '25px', border: '1px solid #ccc' }} />
-                            <button type="submit" style={{ padding: '10px 20px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: '25px', fontWeight: 'bold' }}>Envoyer</button>
-                        </form>
                     </main>
                 </div>
             );
