@@ -29,6 +29,7 @@
         ];
 
         function Parametres() {
+            const [nouvellePhoto, setNouvellePhoto] = React.useState(null);
             const [vueActive, setVueActive] = React.useState('liste');
             
             const [pseudo, setPseudo] = React.useState("");
@@ -203,14 +204,32 @@
                 else window.location.href = "profil.html";
             };
 
-            const handleUpdateProfile = async (e) => {
-                e.preventDefault();
-                try {
-                    const response = await fetch('../../connecthub-backend/update_profile.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_user: userId, pseudo, universite, bio }) });
-                    const data = await response.json();
-                    if (data.success) { localStorage.setItem("userPseudo", pseudo); setSuccesMsg("Profil mis à jour !"); } else setErreurMsg(data.message);
-                } catch (err) { setErreurMsg("Erreur serveur."); }
-            };
+const handleUpdateProfile = async (e) => {
+    e.preventDefault();
+    try {
+        const formData = new FormData();
+        formData.append('id_user', userId);
+        formData.append('pseudo', pseudo);
+        formData.append('universite', universite);
+        formData.append('bio', bio);
+        if (nouvellePhoto) {
+            formData.append('profile_picture', nouvellePhoto);
+        }
+
+        const response = await fetch('../../connecthub-backend/update_profile.php', {
+            method: 'POST',
+            body: formData // On n'utilise plus JSON pour pouvoir envoyer l'image
+        });
+        const data = await response.json();
+        if (data.success) { 
+            localStorage.setItem("userPseudo", pseudo); 
+            setSuccesMsg("Profil mis à jour !"); 
+            setNouvellePhoto(null);
+        } else {
+            setErreurMsg(data.message);
+        }
+    } catch (err) { setErreurMsg("Erreur serveur."); }
+};
 
             const handleUpdatePassword = async (e) => {
                 e.preventDefault();
@@ -305,19 +324,26 @@
                             </div>
                         )}
 
-                        {vueActive === 'edition_profil' && (
-                            <div style={{ padding: '20px' }}>
-                                <form onSubmit={handleUpdateProfile} className="login-form">
-                                    <label style={{ fontSize: '14px', color: '#666', marginBottom: '-10px' }}>Pseudo</label>
-                                    <input type="text" value={pseudo} onChange={(e) => setPseudo(e.target.value)} required />
-                                    <label style={{ fontSize: '14px', color: '#666', marginBottom: '-10px', marginTop: '10px' }}>Université / École</label>
-                                    <input type="text" value={universite} onChange={(e) => setUniversite(e.target.value)} required />
-                                    <label style={{ fontSize: '14px', color: '#666', marginBottom: '-10px', marginTop: '10px' }}>Biographie</label>
-                                    <textarea value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Décris ton profil..." style={{ padding: '14px 15px', border: '1px solid #ddd', borderRadius: '8px', minHeight: '100px', width: '100%', fontFamily: 'inherit' }}></textarea>
-                                    <button type="submit" className="login-btn" style={{ marginTop: '20px' }}>Enregistrer</button>
-                                </form>
-                            </div>
-                        )}
+{vueActive === 'edition_profil' && (
+    <div style={{ padding: '20px' }}>
+        <form onSubmit={handleUpdateProfile} className="login-form">
+            
+            <label style={{ fontSize: '14px', color: '#666', marginBottom: '-10px' }}>Photo de profil (Optionnel)</label>
+            <input type="file" accept="image/*" onChange={(e) => setNouvellePhoto(e.target.files[0])} style={{ padding: '10px 0', fontSize: '13px' }} />
+
+            <label style={{ fontSize: '14px', color: '#666', marginBottom: '-10px', marginTop: '10px' }}>Pseudo</label>
+            <input type="text" value={pseudo} onChange={(e) => setPseudo(e.target.value)} required />
+            
+            <label style={{ fontSize: '14px', color: '#666', marginBottom: '-10px', marginTop: '10px' }}>Université / École</label>
+            <input type="text" value={universite} onChange={(e) => setUniversite(e.target.value)} required />
+            
+            <label style={{ fontSize: '14px', color: '#666', marginBottom: '-10px', marginTop: '10px' }}>Biographie</label>
+            <textarea value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Décris ton profil..." style={{ padding: '14px 15px', border: '1px solid #ddd', borderRadius: '8px', minHeight: '100px', width: '100%', fontFamily: 'inherit' }}></textarea>
+            
+            <button type="submit" className="login-btn" style={{ marginTop: '20px' }}>Enregistrer</button>
+        </form>
+    </div>
+)}
 
                         {vueActive === 'stats' && !detailsStats && (
                             <div style={{ padding: '20px' }}>

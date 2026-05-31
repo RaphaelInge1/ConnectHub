@@ -1,34 +1,45 @@
 <?php
-// Fichier : connecthub-backend/update_profile.php
-
 header("Access-Control-Allow-Origin: *");
-header("Access-Control-Allow-Headers: Content-Type");
 header("Content-Type: application/json; charset=UTF-8");
-
 require_once 'db_config.php';
 
-$data = json_decode(file_get_contents("php://input"));
+// Récupération classique (car on utilise FormData)
+$id_user = $_POST['id_user'] ?? null;
+$pseudo = $_POST['pseudo'] ?? '';
+$universite = $_POST['universite'] ?? '';
+$bio = $_POST['bio'] ?? '';
 
-if (isset($data->id_user) && isset($data->pseudo) && isset($data->universite) && isset($data->bio)) {
-    try {
-        $query = "UPDATE Utilisateur SET pseudo = :pseudo, universite = :universite, bio = :bio WHERE id_user = :id_user";
-        $stmt = $pdo->prepare($query);
-        $result = $stmt->execute([
-            'pseudo' => htmlspecialchars(strip_tags($data->pseudo)),
-            'universite' => htmlspecialchars(strip_tags($data->universite)),
-            'bio' => htmlspecialchars(strip_tags($data->bio)),
-            'id_user' => $data->id_user
-        ]);
+if (!$id_user) {
+    echo json_encode(['success' => false, 'message' => 'Utilisateur introuvable.']);
+    exit;
+}
 
-        if ($result) {
-            echo json_encode(["success" => true, "message" => "Profil mis à jour avec succès !"]);
-        } else {
-            echo json_encode(["success" => false, "message" => "Impossible de modifier le profil."]);
+try {
+    $sqlExtra = "";
+    $params = [$pseudo, $universite, $bio, $id_user];
+
+    // Si une photo a été envoyée, on la traite
+    if (isset($_FILES['profile_picture']) && $_FILES['profile_picture']['error'] === UPLOAD_ERR_OK) {
+        $uploadDir = '../uploads/';
+        if (!is_dir($uploadDir)) mkdir($uploadDir, 0777, true);
+        
+        $fileExt = strtolower(pathinfo($_FILES['profile_picture']['name'], PATHINFO_EXTENSION));
+        $newFileName = md5(time() . $id_user) . '.' . $fileExt;
+        $destPath = $uploadDir . $newFileName;
+        
+        if (move_uploaded_file($_FILES['profile_picture']['tmp_name'], $destPath)) {
+            $sqlExtra = ", profile_picture = ?";
+            // On remplace le paramètre ID par le chemin, puis on remet l'ID à la fin
+            $params = [$pseudo, $universite, $bio, 'uploads/' . $newFileName, $id_user];
         }
-    } catch (PDOException $e) {
-        echo json_encode(["success" => false, "message" => "Erreur de base de données : " . $e->getMessage()]);
     }
-} else {
-    echo json_encode(["success" => false, "message" => "Données incomplètes."]);
+
+    $sql = "UPDATE utilisateur SET pseudo = ?, universite = ?, bio = ? $sqlExtra WHERE id_user = ?";
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
+
+    echo json_encode(['success' => true]);
+} catch (PDOException $e) {
+    echo json_encode(['success' => false, 'message' => 'Erreur SQL.']);
 }
 ?>
