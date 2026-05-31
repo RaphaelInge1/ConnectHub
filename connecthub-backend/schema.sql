@@ -367,6 +367,9 @@ CREATE TABLE IF NOT EXISTS `publication` (
   `date_publication` timestamp NULL DEFAULT current_timestamp(),
   `id_user` int(11) NOT NULL,
   `id_fil` int(11) DEFAULT NULL,
+  `likes_actifs` tinyint(1) NOT NULL DEFAULT 1,
+  `coms_actifs` tinyint(1) NOT NULL DEFAULT 1,
+  `est_public` tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id_post`),
   KEY `id_user` (`id_user`),
   KEY `id_fil` (`id_fil`)
