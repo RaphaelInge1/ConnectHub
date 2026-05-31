@@ -32,8 +32,19 @@ if (empty($contenu) && $imagesRecues == 0 && $fichiersRecus == 0) { echo json_en
 try {
     $pdo->beginTransaction();
 
-    $stmt = $pdo->prepare("INSERT INTO Publication (contenu, date_publication, id_user) VALUES (?, NOW(), ?)");
-    $stmt->execute([$contenu, $id_user]);
+    $likes_actifs = isset($_POST['likes_actifs']) ? intval($_POST['likes_actifs']) : 1;
+    $coms_actifs = isset($_POST['coms_actifs']) ? intval($_POST['coms_actifs']) : 1;
+    $est_public = isset($_POST['est_public']) ? intval($_POST['est_public']) : 0;
+
+    $stmt = $pdo->prepare("INSERT INTO Publication (contenu, date_publication, id_user, likes_actifs, coms_actifs, est_public) 
+                               VALUES (:contenu, NOW(), :id_user, :likes_actifs, :coms_actifs, :est_public)");
+    $stmt->execute([
+        'contenu' => $contenu,
+        'id_user' => $id_user,
+        'likes_actifs' => $likes_actifs,
+        'coms_actifs' => $coms_actifs,
+        'est_public' => $est_public
+    ]);
     $id_post = $pdo->lastInsertId();
 
     $uploadFileDir = '../uploads/';
